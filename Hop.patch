@@ -1,6 +1,6 @@
 --- a/browser/base/content/browser-init.js
 +++ b/browser/base/content/browser-init.js
-@@ -1197,3 +1197,296 @@
+@@ -1197,3 +1197,304 @@
      );
    },
  };
@@ -8,6 +8,14 @@
 +/* Hop desktop */
 +delayedStartupPromise.then(() => {
 +  const prefs=Services.prefs;
++  // Migrate old standard profiles once. Respect later choices and enterprise locks.
++  const category="browser.contentblocking.category";
++  if(!prefs.getBoolPref("hop.strictInitialized",false) && !prefs.prefIsLocked(category)){
++    if(prefs.getStringPref(category,"standard")==="standard"){
++      prefs.setStringPref(category,"strict");
++    }
++    prefs.setBoolPref("hop.strictInitialized",true);
++  }
 +  const x=(tag,parent,label)=>{
 +    const node=document.createXULElement(tag);
 +    if(label) node.setAttribute(tag==="label"?"value":"label",label);
@@ -384,7 +392,7 @@
 +
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
-@@ -3994,3 +3994,39 @@
+@@ -3994,3 +3994,45 @@
  #ifdef XP_MACOSX
    pref("browser.macAppMenu.setAsDefaultShown", false);
  #endif
@@ -423,6 +431,12 @@
 +pref("gfx.webrender.picture-tile-height", 256);
 +pref("gfx.webrender.max-shared-surface-size", 1024);
 +pref("gfx.webrender.compositor.surface-pool-size", 12);
++pref("dom.security.https_only_mode", true);
++pref("dom.security.https_only_mode_pbm", true);
++pref("browser.safebrowsing.phishing.enabled", true);
++pref("browser.safebrowsing.malware.enabled", true);
++pref("browser.safebrowsing.downloads.enabled", true);
++pref("xpinstall.signatures.required", true);
 +
 --- a/browser/branding/unofficial/locales/en-US/brand.ftl
 +++ b/browser/branding/unofficial/locales/en-US/brand.ftl

@@ -1,5 +1,13 @@
 delayedStartupPromise.then(() => {
   const prefs=Services.prefs;
+  // Migrate old standard profiles once. Respect later choices and enterprise locks.
+  const category="browser.contentblocking.category";
+  if(!prefs.getBoolPref("hop.strictInitialized",false) && !prefs.prefIsLocked(category)){
+    if(prefs.getStringPref(category,"standard")==="standard"){
+      prefs.setStringPref(category,"strict");
+    }
+    prefs.setBoolPref("hop.strictInitialized",true);
+  }
   const x=(tag,parent,label)=>{
     const node=document.createXULElement(tag);
     if(label) node.setAttribute(tag==="label"?"value":"label",label);

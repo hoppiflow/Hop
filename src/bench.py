@@ -30,6 +30,7 @@ if '--mixed' in sys.argv:
   urls.append('http://%s:%s/'%(host,extra.server_port))
 name=sys.argv[1]
 exe=P('native/firefox.exe').resolve() if name=='Hop' else P(r'C:\Program Files\Mozilla Firefox\firefox.exe')
+if '--baseline' in sys.argv:exe=P('work/pre-sec-native/firefox.exe').resolve()
 if '--preview' in sys.argv:exe=P('work/preview/firefox.exe').resolve()
 if '--full' in sys.argv:exe=P('obj/dist/bin/firefox.exe').resolve()
 if '--v2' in sys.argv:exe=P('work/v2/native/firefox.exe').resolve()
@@ -40,6 +41,8 @@ with socket.socket() as sock:
 smoke='--ui' in sys.argv
 (profile/'user.js').write_text(f'user_pref("marionette.port",{port});\nuser_pref("browser.shell.checkDefaultBrowser",false);\nuser_pref("browser.aboutwelcome.enabled",false);\n')
 import os
+if '--loaded' in sys.argv:
+ with (profile/'user.js').open('a') as f:f.write('user_pref("hop.keepLoaded",true);\nuser_pref("remote.prefs.recommended",false);\n')
 if '--single' in sys.argv:
  with (profile/'user.js').open('a') as f:f.write('user_pref("dom.ipc.processCount.webIsolated",1);\n')
 if smoke:
@@ -83,6 +86,25 @@ def run():
   if smoke:
    time.sleep(2)
    print(js("""return {sandbox:Services.prefs.getIntPref('security.sandbox.content.level',-1),phishing:Services.prefs.getBoolPref('browser.safebrowsing.phishing.enabled',false),malware:Services.prefs.getBoolPref('browser.safebrowsing.malware.enabled',false),fission:Services.appinfo.fissionAutostart,hopCheck:typeof ChromeUtils.importESModule("moz-src:///browser/components/tabbrowser/TabUnloader.sys.mjs").TabUnloader.hopCanDiscard}"""))
+   if "--security" in sys.argv:
+    state=js("""const p=Services.prefs;
+     const keys=['dom.security.https_only_mode','dom.security.https_only_mode_pbm','privacy.trackingprotection.enabled','privacy.trackingprotection.pbmode.enabled','browser.safebrowsing.phishing.enabled','browser.safebrowsing.malware.enabled','browser.safebrowsing.downloads.enabled','xpinstall.signatures.required'];
+     return [p.getStringPref('browser.contentblocking.category'),Services.appinfo.fissionAutostart,p.getIntPref('security.sandbox.content.level'),keys.filter(k=>!p.getBoolPref(k,false))]""")
+    print("category, fission, sandbox, disabled",state)
+    time.sleep(6)
+    print("update request",js("""const lm=Components.classes["@mozilla.org/url-classifier/listmanager;1"].getService(Components.interfaces.nsIUrlListManager);
+     const tables=["phish","malware"].map(k=>Services.prefs.getStringPref("urlclassifier."+k+"Table","")).join(",").split(",").filter(t=>t.startsWith("goog"));
+     return [tables,lm.isRegistered(),tables.length>0 && lm.forceUpdates(tables.join(","))]"""))
+    for _ in range(14):
+     time.sleep(5)
+     updates=js("""return ["mozilla","google4"].map(provider=>Number(Services.prefs.getStringPref("browser.safebrowsing.provider."+provider+".lastupdatetime","0"))>0)""")
+     if all(updates):break
+    print("Mozilla and Google last update recorded",updates)
+    files=[f.name for f in (profile/"safebrowsing/google4").glob("*") if f.stat().st_size>0]
+    print("google4",files,"other tables",len(list((profile/"safebrowsing").glob("*.sbstore"))))
+    assert state[:2]==["strict",True] and state[2]>=9 and not state[3]
+    if not updates[1] or not files:raise RuntimeError("No verified Google list download")
+    return
    print(js("""const c=document.getElementById('hop-control');c.doCommand();
    return [document.title,c.getBoundingClientRect().width,window.getComputedStyle(c).backgroundColor,Services.prefs.getIntPref('hop.minutes'),Services.prefs.getBoolPref('datareporting.healthreport.uploadEnabled')]"""))
    time.sleep(1)
