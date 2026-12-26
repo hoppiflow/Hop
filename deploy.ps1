@@ -11,5 +11,5 @@ if(Test-Path native){
  Move-Item -LiteralPath D:\Hop\native -Destination $backup
 }
 Copy-Item -LiteralPath $source -Destination D:\Hop\native -Recurse
-Set-Content -Path D:\Hop\native\hop.version -Value 'v0.6.0' -Encoding ascii
+Set-Content -Path D:\Hop\native\hop.version -Value 'v0.7.0' -Encoding ascii
 Copy-Item -LiteralPath D:\Hop\work\Hop.exe -Destination D:\Hop\Hop.exe -Force

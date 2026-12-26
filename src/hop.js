@@ -20,12 +20,12 @@ delayedStartupPromise.then(() => {
   button.setAttribute("aria-haspopup","true");
   function place(){
     const tabs=document.getElementById("TabsToolbar-customization-target");
-    const vertical=document.documentElement.hasAttribute("verticaltabs");
+    const vertical=gBrowser.tabContainer.verticalMode; document.documentElement.toggleAttribute("hop-vertical",vertical);
     (vertical||!tabs?document.getElementById("PanelUI-button"):tabs).before(button);
   }
   place();
   const placement=new MutationObserver(place);
-  placement.observe(document.documentElement,{attributes:true,attributeFilter:["verticaltabs"]});
+  placement.observe(gBrowser.tabContainer,{attributes:true,attributeFilter:["orient"]});
   window.addEventListener("unload",()=>placement.disconnect(),{once:true});
   let panel, status, detail, meter, interval, policy, busy=false;
   const keep=()=>prefs.getBoolPref("hop.keepLoaded",false);
@@ -41,6 +41,8 @@ delayedStartupPromise.then(() => {
     status.value=n+" из "+total+" в памяти";
     detail.value="Выгружено  ·  "+(total-n);
     meter.style.width=(100*n/Math.max(1,total))+"%";
+    panel.querySelector("#hop-left").checked=prefs.getBoolPref("sidebar.verticalTabs",false) &&
+      prefs.getBoolPref("sidebar.position_start",true)!==document.dir.startsWith("rtl");
     panel.querySelector("#hop-keep").checked=keep();
     panel.querySelector("#hop-defer").disabled=keep();
     panel.querySelector("#hop-defer").checked=!keep()&&prefs.getBoolPref("hop.deferBatch",true);
@@ -54,6 +56,60 @@ delayedStartupPromise.then(() => {
   const safe=t=>t.isConnected && !t.selected && !t.pinned && !t.closing && !t.undiscardable &&
     !t.soundPlaying && !t.pictureinpicture && !["pending","busy","sharing","multiselected","attention"].some(k=>t.hasAttribute(k)) &&
     ["http","https"].includes(t.linkedBrowser?.currentURI?.scheme);
+  // Per-tab overrides live in SessionStore, never in global site preferences.
+  const key="hop-background";
+  const store=ChromeUtils.importESModule("moz-src:///browser/components/sessionstore/SessionStore.sys.mjs").SessionStore;
+  const mode=t=>store.getCustomTabValue(t,key);
+  const menu=document.getElementById("tabContextMenu");
+  const item=x("menuitem",menu,"Загружать в фоне");
+  item.id="hop-background";
+  item.setAttribute("type","checkbox");
+  item.setAttribute("autocheck","false");
+  item.setAttribute("tooltiptext","При отключении Hop выгрузит неактивную страницу. Несохранённые данные могут потеряться.");
+  const anchor=document.getElementById("context_closeTab");
+  if(anchor?.parentNode===menu)anchor.before(item);
+  const pending=new WeakSet();
+  async function pause(t){
+    if(!t?.isConnected || t.ownerDocument!==document || pending.has(t) || mode(t)!=="off" || !safe(t))return;
+    pending.add(t);
+    try{
+      const {TabUnloader:u}=ChromeUtils.importESModule("moz-src:///browser/components/tabbrowser/TabUnloader.sys.mjs");
+      if(!u.hopCanDiscard(t))return;
+      await gBrowser.prepareDiscardBrowser(t);
+      if(t.isConnected && t.ownerDocument===document && mode(t)==="off" && safe(t) && u.hopCanDiscard(t)){
+        gBrowser.discardBrowser(t);
+        refresh();
+      }
+    }finally{pending.delete(t)}
+  }
+  menu.addEventListener("popupshowing",e=>{
+    if(e.target!==menu)return;
+    const t=TabContextMenu.contextTab;
+    item.hidden=!t || !["http","https"].includes(t.linkedBrowser?.currentURI?.scheme);
+    if(!item.hidden)item.setAttribute("checked",mode(t)!=="off");
+  });
+  item.addEventListener("command",()=>{
+    const t=TabContextMenu.contextTab;
+    if(!t?.isConnected || t.ownerDocument!==document)return;
+    const on=mode(t)==="off";
+    store.setCustomTabValue(t,key,on?"on":"off");
+    item.setAttribute("checked",on);
+    if(!on)pause(t).catch(console.error);
+    else if(t.hasAttribute("pending"))t.linkedBrowser.reload();
+  });
+  const watch=e=>{
+    const t=e.target;
+    if(e.type==="TabAttrModified" && !e.detail.changed.some(k=>["busy","soundplaying","sharing","pinned","pictureinpicture"].includes(k)))return;
+    if(t.isConnected && mode(t)==="off")window.setTimeout(()=>pause(t).catch(console.error),0);
+  };
+  let previous=gBrowser.selectedTab;
+  gBrowser.tabContainer.addEventListener("TabSelect",()=>{
+    const old=previous;
+    previous=gBrowser.selectedTab;
+    if(old?.isConnected && mode(old)==="off")window.setTimeout(()=>pause(old).catch(console.error),0);
+  });
+  for(const name of ["TabAttrModified","SSTabRestored","TabUnpinned"])
+    gBrowser.tabContainer.addEventListener(name,watch);
   const age=t=>Math.max(0,Math.floor((Date.now()-t.lastAccessed)/1000));
   async function run(manual=false){
     if(busy || window.closed)return 0;
@@ -67,8 +123,8 @@ return retasmFunc;})();
       const target=cap();
       const excess=manual?0:policy.excess(n,target,m);
       const grace=policy.grace(target);
-      const candidates=excess?new Set(tabs.filter(safe).sort((a,b)=>a.lastAccessed-b.lastAccessed).slice(0,excess)):null;
-      const eligible=t=>safe(t)&&(policy.eligible(0,age(t),m,n,manual) ||
+      const candidates=excess?new Set(tabs.filter(t=>safe(t)&&mode(t)!=="on").sort((a,b)=>a.lastAccessed-b.lastAccessed).slice(0,excess)):null;
+      const eligible=t=>safe(t)&&(manual||mode(t)!=="on")&&(policy.eligible(0,age(t),m,n,manual) ||
         (candidates?.has(t) && age(t)>=grace));
       // Avoid cross-window process accounting until a tab is actually due.
       if(!tabs.some(eligible))return 0;
@@ -146,6 +202,18 @@ return retasmFunc;})();
     const note=x("label",box,"Сверх лимита — после 60–90 с простоя");
     note.id="hop-note";
     note.style.fontSize="12px";
+    const left=x("checkbox",box,"Вкладки слева");
+    left.id="hop-left";
+    left.disabled=["sidebar.verticalTabs","sidebar.position_start","sidebar.revamp"].some(k=>prefs.prefIsLocked(k));
+    left.addEventListener("command",()=>{
+      const on=left.checked;
+      if(on){
+        prefs.setBoolPref("sidebar.revamp",true);
+        prefs.setBoolPref("sidebar.position_start",document.dir!=="rtl");
+      }
+      prefs.setBoolPref("sidebar.verticalTabs",on);
+      panel.hidePopup();
+    });
     const defer=x("checkbox",box,"Загружать ссылки из группы по выбору");
     defer.id="hop-defer";
     const retain=x("checkbox",box,"Держать вкладки загруженными");

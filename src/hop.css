@@ -16,11 +16,11 @@
 :root[hop-theme] :is(#TabsToolbar,#nav-bar,#PersonalToolbar) {background:var(--hop-base)!important;color:var(--hop-ink)!important}
 :root[hop-theme] #nav-bar {box-shadow:none!important;border-top:0!important;padding:2px 8px 7px!important}
 :root[hop-theme] #navigator-toolbox {border-bottom:1px solid var(--hop-line)!important}
-:root[hop-theme]:not([verticaltabs]) #TabsToolbar {padding-block:3px 1px}
+:root[hop-theme]:not([hop-vertical]) #TabsToolbar {padding-block:3px 1px}
 :root[hop-theme] #TabsToolbar .titlebar-spacer[type="pre-tabs"] {width:8px!important}
-:root[hop-theme]:not([verticaltabs]) .tab-background {border-radius:16px!important;box-shadow:none!important;outline-offset:-1px!important}
-:root[hop-theme]:not([verticaltabs]) .tab-background[selected] {background:var(--hop-ink)!important;outline-color:transparent!important}
-:root[hop-theme]:not([verticaltabs]) .tabbrowser-tab[selected] .tab-content {color:var(--hop-card)!important;font-weight:600}
+:root[hop-theme]:not([hop-vertical]) .tab-background {border-radius:16px!important;box-shadow:none!important;outline-offset:-1px!important}
+:root[hop-theme]:not([hop-vertical]) .tab-background[selected] {background:var(--hop-ink)!important;outline-color:transparent!important}
+:root[hop-theme]:not([hop-vertical]) .tabbrowser-tab[selected] .tab-content {color:var(--hop-card)!important;font-weight:600}
 :root[hop-theme] .tabbrowser-tab[pending] .tab-label {opacity:.68}
 :root[hop-theme] .tabbrowser-tab[pending] .tab-icon-image {filter:grayscale(1);opacity:.6}
 :root[hop-theme] #urlbar:not([open]) #urlbar-background {background:var(--hop-card)!important;border-radius:20px!important;border-color:var(--hop-line)!important}

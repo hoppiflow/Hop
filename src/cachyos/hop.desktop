@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Hop
+Comment=Browse the web with Hop
+Exec=hop %u
+Terminal=false
+Type=Application
+Icon=hop
+StartupWMClass=Hop
+Categories=Network;WebBrowser;
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;

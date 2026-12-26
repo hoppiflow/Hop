@@ -1,0 +1,6 @@
+#!/bin/bash
+set -eu
+profile="${XDG_CONFIG_HOME:-$HOME/.config}/hop/profile"
+mkdir -p -m 700 "$profile"
+unset MOZ_REMOTE_ALLOW_SYSTEM_ACCESS MOZ_MARIONETTE MOZ_DISABLE_CONTENT_SANDBOX MOZ_DISABLE_GPU_SANDBOX MOZ_DISABLE_RDD_SANDBOX
+exec /opt/hop/firefox --name hop --class Hop --profile "$profile" "$@"

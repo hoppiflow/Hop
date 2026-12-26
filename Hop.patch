@@ -1,6 +1,6 @@
 --- a/browser/base/content/browser-init.js
 +++ b/browser/base/content/browser-init.js
-@@ -1197,3 +1197,304 @@
+@@ -1197,3 +1197,372 @@
      );
    },
  };
@@ -28,12 +28,12 @@
 +  button.setAttribute("aria-haspopup","true");
 +  function place(){
 +    const tabs=document.getElementById("TabsToolbar-customization-target");
-+    const vertical=document.documentElement.hasAttribute("verticaltabs");
++    const vertical=gBrowser.tabContainer.verticalMode; document.documentElement.toggleAttribute("hop-vertical",vertical);
 +    (vertical||!tabs?document.getElementById("PanelUI-button"):tabs).before(button);
 +  }
 +  place();
 +  const placement=new MutationObserver(place);
-+  placement.observe(document.documentElement,{attributes:true,attributeFilter:["verticaltabs"]});
++  placement.observe(gBrowser.tabContainer,{attributes:true,attributeFilter:["orient"]});
 +  window.addEventListener("unload",()=>placement.disconnect(),{once:true});
 +  let panel, status, detail, meter, interval, policy, busy=false;
 +  const keep=()=>prefs.getBoolPref("hop.keepLoaded",false);
@@ -49,6 +49,8 @@
 +    status.value=n+" из "+total+" в памяти";
 +    detail.value="Выгружено  ·  "+(total-n);
 +    meter.style.width=(100*n/Math.max(1,total))+"%";
++    panel.querySelector("#hop-left").checked=prefs.getBoolPref("sidebar.verticalTabs",false) &&
++      prefs.getBoolPref("sidebar.position_start",true)!==document.dir.startsWith("rtl");
 +    panel.querySelector("#hop-keep").checked=keep();
 +    panel.querySelector("#hop-defer").disabled=keep();
 +    panel.querySelector("#hop-defer").checked=!keep()&&prefs.getBoolPref("hop.deferBatch",true);
@@ -62,6 +64,60 @@
 +  const safe=t=>t.isConnected && !t.selected && !t.pinned && !t.closing && !t.undiscardable &&
 +    !t.soundPlaying && !t.pictureinpicture && !["pending","busy","sharing","multiselected","attention"].some(k=>t.hasAttribute(k)) &&
 +    ["http","https"].includes(t.linkedBrowser?.currentURI?.scheme);
++  // Per-tab overrides live in SessionStore, never in global site preferences.
++  const key="hop-background";
++  const store=ChromeUtils.importESModule("moz-src:///browser/components/sessionstore/SessionStore.sys.mjs").SessionStore;
++  const mode=t=>store.getCustomTabValue(t,key);
++  const menu=document.getElementById("tabContextMenu");
++  const item=x("menuitem",menu,"Загружать в фоне");
++  item.id="hop-background";
++  item.setAttribute("type","checkbox");
++  item.setAttribute("autocheck","false");
++  item.setAttribute("tooltiptext","При отключении Hop выгрузит неактивную страницу. Несохранённые данные могут потеряться.");
++  const anchor=document.getElementById("context_closeTab");
++  if(anchor?.parentNode===menu)anchor.before(item);
++  const pending=new WeakSet();
++  async function pause(t){
++    if(!t?.isConnected || t.ownerDocument!==document || pending.has(t) || mode(t)!=="off" || !safe(t))return;
++    pending.add(t);
++    try{
++      const {TabUnloader:u}=ChromeUtils.importESModule("moz-src:///browser/components/tabbrowser/TabUnloader.sys.mjs");
++      if(!u.hopCanDiscard(t))return;
++      await gBrowser.prepareDiscardBrowser(t);
++      if(t.isConnected && t.ownerDocument===document && mode(t)==="off" && safe(t) && u.hopCanDiscard(t)){
++        gBrowser.discardBrowser(t);
++        refresh();
++      }
++    }finally{pending.delete(t)}
++  }
++  menu.addEventListener("popupshowing",e=>{
++    if(e.target!==menu)return;
++    const t=TabContextMenu.contextTab;
++    item.hidden=!t || !["http","https"].includes(t.linkedBrowser?.currentURI?.scheme);
++    if(!item.hidden)item.setAttribute("checked",mode(t)!=="off");
++  });
++  item.addEventListener("command",()=>{
++    const t=TabContextMenu.contextTab;
++    if(!t?.isConnected || t.ownerDocument!==document)return;
++    const on=mode(t)==="off";
++    store.setCustomTabValue(t,key,on?"on":"off");
++    item.setAttribute("checked",on);
++    if(!on)pause(t).catch(console.error);
++    else if(t.hasAttribute("pending"))t.linkedBrowser.reload();
++  });
++  const watch=e=>{
++    const t=e.target;
++    if(e.type==="TabAttrModified" && !e.detail.changed.some(k=>["busy","soundplaying","sharing","pinned","pictureinpicture"].includes(k)))return;
++    if(t.isConnected && mode(t)==="off")window.setTimeout(()=>pause(t).catch(console.error),0);
++  };
++  let previous=gBrowser.selectedTab;
++  gBrowser.tabContainer.addEventListener("TabSelect",()=>{
++    const old=previous;
++    previous=gBrowser.selectedTab;
++    if(old?.isConnected && mode(old)==="off")window.setTimeout(()=>pause(old).catch(console.error),0);
++  });
++  for(const name of ["TabAttrModified","SSTabRestored","TabUnpinned"])
++    gBrowser.tabContainer.addEventListener(name,watch);
 +  const age=t=>Math.max(0,Math.floor((Date.now()-t.lastAccessed)/1000));
 +  async function run(manual=false){
 +    if(busy || window.closed)return 0;
@@ -204,8 +260,8 @@
 +      const target=cap();
 +      const excess=manual?0:policy.excess(n,target,m);
 +      const grace=policy.grace(target);
-+      const candidates=excess?new Set(tabs.filter(safe).sort((a,b)=>a.lastAccessed-b.lastAccessed).slice(0,excess)):null;
-+      const eligible=t=>safe(t)&&(policy.eligible(0,age(t),m,n,manual) ||
++      const candidates=excess?new Set(tabs.filter(t=>safe(t)&&mode(t)!=="on").sort((a,b)=>a.lastAccessed-b.lastAccessed).slice(0,excess)):null;
++      const eligible=t=>safe(t)&&(manual||mode(t)!=="on")&&(policy.eligible(0,age(t),m,n,manual) ||
 +        (candidates?.has(t) && age(t)>=grace));
 +      // Avoid cross-window process accounting until a tab is actually due.
 +      if(!tabs.some(eligible))return 0;
@@ -283,6 +339,18 @@
 +    const note=x("label",box,"Сверх лимита — после 60–90 с простоя");
 +    note.id="hop-note";
 +    note.style.fontSize="12px";
++    const left=x("checkbox",box,"Вкладки слева");
++    left.id="hop-left";
++    left.disabled=["sidebar.verticalTabs","sidebar.position_start","sidebar.revamp"].some(k=>prefs.prefIsLocked(k));
++    left.addEventListener("command",()=>{
++      const on=left.checked;
++      if(on){
++        prefs.setBoolPref("sidebar.revamp",true);
++        prefs.setBoolPref("sidebar.position_start",document.dir!=="rtl");
++      }
++      prefs.setBoolPref("sidebar.verticalTabs",on);
++      panel.hidePopup();
++    });
 +    const defer=x("checkbox",box,"Загружать ссылки из группы по выбору");
 +    defer.id="hop-defer";
 +    const retain=x("checkbox",box,"Держать вкладки загруженными");
@@ -327,6 +395,69 @@
 +#hop-start kbd {font:600 12px "Segoe UI",sans-serif;padding:5px 9px;border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:8px}
 +@media (prefers-contrast) {#hop-start {background:Canvas;color:CanvasText}}
 +
+--- a/browser/themes/linux/browser.css
++++ b/browser/themes/linux/browser.css
+@@ -334,3 +334,60 @@
+ .titlebar-return-to-opener {
+   --titlebar-button-position: env(-moz-gtk-csd-minimize-button-position);
+ }
++
++/* Hop desktop */
++:root[hop-theme] {
++ --hop-base:#e4e5e5; --hop-ink:#26272b; --hop-card:#f2f3f2; --hop-muted:#55585d;
++ --hop-line:color-mix(in srgb,var(--hop-ink) 13%,transparent);
++ --tab-min-height:32px!important; --tab-border-radius:16px!important;
++ --toolbar-bgcolor:var(--hop-base)!important; --toolbar-color:var(--hop-ink)!important;
++ --toolbar-field-background-color:var(--hop-card)!important;
++ --toolbar-field-color:var(--hop-ink)!important;
++ --toolbarbutton-border-radius:12px!important;
++ --tab-selected-bgcolor:var(--hop-ink)!important;
++ --tab-selected-textcolor:var(--hop-card)!important;
++}
++:root[hop-theme="dark"] {--hop-base:#1e1f23;--hop-card:#2d2e33;--hop-ink:#e7e8e9;--hop-muted:#b8bac0}
++@media (prefers-color-scheme:dark) {
++ :root[hop-theme="auto"] {--hop-base:#1e1f23;--hop-card:#2d2e33;--hop-ink:#e7e8e9;--hop-muted:#b8bac0}
++}
++:root[hop-theme] :is(#TabsToolbar,#nav-bar,#PersonalToolbar) {background:var(--hop-base)!important;color:var(--hop-ink)!important}
++:root[hop-theme] #nav-bar {box-shadow:none!important;border-top:0!important;padding:2px 8px 7px!important}
++:root[hop-theme] #navigator-toolbox {border-bottom:1px solid var(--hop-line)!important}
++:root[hop-theme]:not([hop-vertical]) #TabsToolbar {padding-block:3px 1px}
++:root[hop-theme] #TabsToolbar .titlebar-spacer[type="pre-tabs"] {width:8px!important}
++:root[hop-theme]:not([hop-vertical]) .tab-background {border-radius:16px!important;box-shadow:none!important;outline-offset:-1px!important}
++:root[hop-theme]:not([hop-vertical]) .tab-background[selected] {background:var(--hop-ink)!important;outline-color:transparent!important}
++:root[hop-theme]:not([hop-vertical]) .tabbrowser-tab[selected] .tab-content {color:var(--hop-card)!important;font-weight:600}
++:root[hop-theme] .tabbrowser-tab[pending] .tab-label {opacity:.68}
++:root[hop-theme] .tabbrowser-tab[pending] .tab-icon-image {filter:grayscale(1);opacity:.6}
++:root[hop-theme] #urlbar:not([open]) #urlbar-background {background:var(--hop-card)!important;border-radius:20px!important;border-color:var(--hop-line)!important}
++:root[hop-theme] #urlbar:not([open]) #urlbar-input {color:var(--hop-ink)!important;font-size:13px!important}
++:root[hop-theme] #urlbar:not([open]):not([focused]) #urlbar-input {text-align:center}
++:root[hop-theme] #urlbar:not([open]) .urlbar-input-container {padding-inline:7px!important}
++#hop-control {appearance:none;-moz-window-dragging:no-drag;align-items:center;gap:7px;padding:0 12px 0 2px;margin:3px 6px;border-radius:18px;color:var(--hop-ink);list-style-image:url("chrome://branding/content/icon64.png")}
++#hop-control .toolbarbutton-text {display:flex!important;font-size:15px;font-weight:700;letter-spacing:-.4px}
++#hop-control .toolbarbutton-icon {display:flex!important;width:31px!important;height:31px!important;padding:0!important}
++#hop-control:hover {background:var(--hop-card)}
++#hop-panel {--panel-background:var(--hop-card);--panel-border-radius:20px;--panel-padding:0}
++#hop-body {background:var(--hop-card);color:var(--hop-ink);padding:19px;width:345px}
++#hop-body label {margin:0 2px 5px;color:var(--hop-muted)}
++#hop-body #hop-status {font-size:21px;letter-spacing:-.5px;font-weight:650;color:var(--hop-ink)}
++#hop-body .hop-caption {font-weight:600;margin:12px 3px 5px}
++#hop-track {height:4px;border-radius:4px;background:var(--hop-base);margin:7px 2px 12px;overflow:hidden}
++#hop-track spacer {height:4px;background:var(--hop-ink);border-radius:4px}
++#hop-body .hop-segments {background:var(--hop-base);border-radius:12px;padding:2px}
++#hop-body button {appearance:none;flex:1;min-width:0;background:transparent;color:var(--hop-ink);border:0;border-radius:10px;padding:7px 3px;margin:1px}
++#hop-body button[aria-pressed="true"] {background:var(--hop-card);font-weight:600;box-shadow:0 1px 3px var(--hop-line)}
++#hop-body #hop-sleep {flex:none;font-weight:600;padding:10px;background:var(--hop-ink);color:var(--hop-card);border-radius:20px}
++#hop-body button:hover {opacity:.76}
++#hop-body button[disabled] {opacity:.48}
++#hop-body #hop-note {margin:7px 2px 0}
++#hop-body checkbox {color:var(--hop-ink);margin:6px 0 0}
++#hop-body checkbox label {margin:0;color:inherit}
++@media (prefers-reduced-motion:no-preference){#hop-control,#hop-body button {transition:background-color .14s,opacity .14s} #hop-track spacer {transition:width .18s ease}}
++@media (prefers-contrast) {
++ :root[hop-theme] {--hop-base:Canvas;--hop-card:Canvas;--hop-ink:CanvasText;--hop-muted:CanvasText;--hop-line:CanvasText}
++ #hop-body button[aria-pressed="true"] {outline:2px solid Highlight}
++}
++
 --- a/browser/themes/windows/browser.css
 +++ b/browser/themes/windows/browser.css
 @@ -323,3 +323,60 @@
@@ -353,11 +484,11 @@
 +:root[hop-theme] :is(#TabsToolbar,#nav-bar,#PersonalToolbar) {background:var(--hop-base)!important;color:var(--hop-ink)!important}
 +:root[hop-theme] #nav-bar {box-shadow:none!important;border-top:0!important;padding:2px 8px 7px!important}
 +:root[hop-theme] #navigator-toolbox {border-bottom:1px solid var(--hop-line)!important}
-+:root[hop-theme]:not([verticaltabs]) #TabsToolbar {padding-block:3px 1px}
++:root[hop-theme]:not([hop-vertical]) #TabsToolbar {padding-block:3px 1px}
 +:root[hop-theme] #TabsToolbar .titlebar-spacer[type="pre-tabs"] {width:8px!important}
-+:root[hop-theme]:not([verticaltabs]) .tab-background {border-radius:16px!important;box-shadow:none!important;outline-offset:-1px!important}
-+:root[hop-theme]:not([verticaltabs]) .tab-background[selected] {background:var(--hop-ink)!important;outline-color:transparent!important}
-+:root[hop-theme]:not([verticaltabs]) .tabbrowser-tab[selected] .tab-content {color:var(--hop-card)!important;font-weight:600}
++:root[hop-theme]:not([hop-vertical]) .tab-background {border-radius:16px!important;box-shadow:none!important;outline-offset:-1px!important}
++:root[hop-theme]:not([hop-vertical]) .tab-background[selected] {background:var(--hop-ink)!important;outline-color:transparent!important}
++:root[hop-theme]:not([hop-vertical]) .tabbrowser-tab[selected] .tab-content {color:var(--hop-card)!important;font-weight:600}
 +:root[hop-theme] .tabbrowser-tab[pending] .tab-label {opacity:.68}
 +:root[hop-theme] .tabbrowser-tab[pending] .tab-icon-image {filter:grayscale(1);opacity:.6}
 +:root[hop-theme] #urlbar:not([open]) #urlbar-background {background:var(--hop-card)!important;border-radius:20px!important;border-color:var(--hop-line)!important}

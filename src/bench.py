@@ -110,6 +110,44 @@ def run():
    time.sleep(1)
    print(js("""const p=document.getElementById('hop-panel');let buttons=p.querySelectorAll('button');buttons[7].doCommand();
    return [p.state,p.getBoundingClientRect().height,document.documentElement.getAttribute('hop-theme'),Array.from(buttons,b=>[b.label,b.clientWidth,b.scrollWidth])]"""))
+   if '--tabs' in sys.argv:
+    js("document.getElementById('hop-left').click()")
+    time.sleep(2)
+    left=js("return [b.tabContainer.verticalMode,b.selectedTab.getBoundingClientRect().x,b.selectedBrowser.getBoundingClientRect().x]")
+    print('left',left)
+    assert left[0] and left[1]<left[2]
+    js("document.getElementById('hop-control').doCommand()")
+    time.sleep(.6)
+    js("document.getElementById('hop-left').click()")
+    time.sleep(1)
+    assert not js("return b.tabContainer.verticalMode")
+    js('b.selectedTab=b.addTrustedTab('+json.dumps(url+'batch-check')+')')
+    time.sleep(3)
+    def toggle(index):
+     result=js("""const t=b.tabs[INDEX],menu=document.getElementById('tabContextMenu'),item=document.getElementById('hop-background');
+     let result=[];
+     menu.addEventListener("popupshowing",function onOpen(e){
+       if(e.target!==menu)return;
+       menu.removeEventListener("popupshowing",onOpen);
+       result=[Array.from(b.tabs).indexOf(window.TabContextMenu.contextTab),item.hidden,item.getAttribute('checked')];
+       item.dispatchEvent(new window.Event('command',{bubbles:true}));
+       result.push(item.getAttribute('checked'), t.ownerDocument===document, t.isConnected);
+     });
+     t.addEventListener('hopTest',e=>menu.openPopup(t,'after_start',0,0,true,false,e),{once:true});
+     t.dispatchEvent(new window.MouseEvent('hopTest',{button:2}));
+     menu.hidePopup();return result""".replace("INDEX",str(index)))
+     print('context',result)
+     assert result[:2]==[index,False]
+    toggle(1)
+    js("b.selectedTab=b.tabs[0]")
+    time.sleep(3)
+    print("paused",js("return [b.tabs[1].hasAttribute('pending'),b.tabs[1].label]"))
+    assert js("return b.tabs[1].hasAttribute('pending')")
+    toggle(1)
+    time.sleep(4)
+    print("resumed",js("return [b.tabs[1].hasAttribute('pending'),b.tabs[1].label,Array.from(b.tabs).indexOf(b.selectedTab)]"))
+    assert js("return !b.tabs[1].hasAttribute('pending') && b.tabs[1].label.startsWith('Ready') && b.selectedTab===b.tabs[0]")
+    return
    if '--design' in sys.argv:
     state=js("""const c=document.getElementById('hop-control'),p=document.getElementById('hop-panel');
     const icon=c.querySelector('.toolbarbutton-icon');

@@ -9,6 +9,7 @@ def apply(tree:Path,src:Path,js:str):
     edits={
         'base/content/browser-init.js':js,
         'branding/unofficial/content/aboutDialog.css':(src/'start.css').read_text(encoding='utf8'),
+        'themes/linux/browser.css':(src/'hop.css').read_text(encoding='utf8'),
         'themes/windows/browser.css':(src/'hop.css').read_text(encoding='utf8'),
         'app/profile/firefox.js':(src/'prefs.js').read_text(encoding='utf8'),
         'branding/unofficial/locales/en-US/brand.ftl':None,

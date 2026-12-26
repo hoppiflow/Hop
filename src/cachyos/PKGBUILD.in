@@ -1,0 +1,56 @@
+pkgname=hop-browser
+pkgver=0.7.0
+pkgrel=1
+pkgdesc="Hop desktop browser on Mozilla Gecko"
+arch=('x86_64')
+url='https://github.com/hoppiflow/Hop'
+license=('MPL-2.0')
+depends=(gtk3 dbus dbus-glib libxt libx11 libxcomposite libxdamage libxfixes libxrandr libxcb libxrender libxss libxkbcommon alsa-lib nss nspr libpulse libvpx libnotify ffmpeg libglvnd fontconfig freetype2 libpipewire wayland 'mime-types')
+makedepends=(autoconf2.13 cargo clang cbindgen git lld llvm nasm nodejs python python-pip python-setuptools rust unzip zip yasm perl wasi-compiler-rt wasi-libc wasi-libc++ wasi-libc++abi)
+options=('!debug' '!lto' '!strip')
+_gecko=162.0.2
+source=("https://archive.mozilla.org/pub/firefox/releases/$_gecko/source/firefox-$_gecko.source.tar.xz"
+        Hop.patch branding.tar.gz hop hop.desktop)
+sha512sums=(@HASHES@)
+
+prepare() {
+  cd "$srcdir/firefox-$_gecko"
+  patch -Np1 --fuzz=0 < "$srcdir/Hop.patch"
+  cp -r "$srcdir/branding/." browser/branding/unofficial/
+  cat > .mozconfig <<'CONFIG'
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-hop
+ac_add_options --enable-application=browser
+ac_add_options --with-branding=browser/branding/unofficial
+ac_add_options --disable-updater
+ac_add_options --disable-crashreporter
+ac_add_options --disable-tests
+ac_add_options --disable-debug-symbols
+ac_add_options --disable-profiling
+ac_add_options --disable-backgroundtasks
+ac_add_options --with-wasi-sysroot=/usr/share/wasi-sysroot
+ac_add_options --enable-linker=lld
+CONFIG
+}
+
+build() {
+  cd "$srcdir/firefox-$_gecko"
+  export MOZBUILD_STATE_PATH="$srcdir/mozbuild" MACH_TELEMETRY_NO_SUBMIT=1
+  export MOZCONFIG="$PWD/.mozconfig"
+  export CC=clang CXX=clang++ AR=llvm-ar NM=llvm-nm RANLIB=llvm-ranlib
+  unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS RUSTFLAGS
+  mkdir -p "$MOZBUILD_STATE_PATH"
+  python mach build -j"${HOP_JOBS:-2}"
+  python mach package
+}
+
+package() {
+  cd "$srcdir/firefox-$_gecko"
+  install -d "$pkgdir/opt/hop"
+  cp -a obj-hop/dist/firefox/. "$pkgdir/opt/hop/"
+  test -x "$pkgdir/opt/hop/firefox"
+  install -Dm755 "$srcdir/hop" "$pkgdir/usr/bin/hop"
+  install -Dm644 "$srcdir/hop.desktop" "$pkgdir/usr/share/applications/hop.desktop"
+  for n in 16 32 48 64 128 256; do
+    install -Dm644 "browser/branding/unofficial/default$n.png" "$pkgdir/usr/share/icons/hicolor/${n}x${n}/apps/hop.png"
+  done
+}
