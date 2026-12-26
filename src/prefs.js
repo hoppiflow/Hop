@@ -1,0 +1,33 @@
+pref("browser.newtabpage.enabled", false);
+pref("browser.startup.homepage", "about:blank");
+pref("browser.newtabpage.activity-stream.showSponsored", false);
+pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
+pref("browser.urlbar.suggest.quicksuggest.sponsored", false);
+pref("browser.urlbar.suggest.quicksuggest.nonsponsored", false);
+pref("browser.discovery.enabled", false);
+pref("browser.newtab.preload", false);
+pref("dom.ipc.processPrelaunch.enabled", false);
+pref("browser.sessionstore.restore_on_demand", true);
+pref("browser.sessionstore.restore_pinned_tabs_on_demand", true);
+pref("browser.cache.memory.capacity", 32768);
+pref("datareporting.healthreport.uploadEnabled", false);
+pref("datareporting.policy.dataSubmissionEnabled", false);
+pref("toolkit.telemetry.enabled", false);
+pref("toolkit.telemetry.unified", false);
+pref("browser.ml.enable", false);
+pref("browser.ml.chat.enabled", false);
+pref("browser.shell.checkDefaultBrowser", false);
+pref("browser.aboutwelcome.enabled", false);
+pref("browser.startup.firstrunSkipsHomepage", true);
+pref("hop.minutes", 20);
+pref("hop.theme", "auto");
+
+pref("dom.ipc.processCount.webIsolated", 1);
+pref("hop.cap", 4);
+pref("hop.deferBatch", true);
+
+pref("hop.keepLoaded", false);
+pref("gfx.webrender.picture-tile-width", 256);
+pref("gfx.webrender.picture-tile-height", 256);
+pref("gfx.webrender.max-shared-surface-size", 1024);
+pref("gfx.webrender.compositor.surface-pool-size", 12);

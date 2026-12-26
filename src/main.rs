@@ -1,0 +1,30 @@
+#![windows_subsystem = "windows"]
+use std::{env,fs,io,path::Path,process::Command};
+
+fn launch(root:&Path)->io::Result<()> {
+    let dir=root.join("native");
+    let profile=root.join("profile-native");
+    let temp=root.join("work").join("temp");
+    fs::create_dir_all(&profile)?;
+    fs::create_dir_all(&temp)?;
+    let ini=fs::read_to_string(dir.join("application.ini"))?;
+    if !ini.lines().any(|s|s=="Version=162.0.2") {
+        return Err(io::Error::other("Gecko updated. Review and rebuild Hop before launching."));
+    }
+    Command::new(dir.join("firefox.exe"))
+        .current_dir(dir)
+        .env("TEMP",&temp).env("TMP",&temp)
+        .env_remove("MOZ_REMOTE_ALLOW_SYSTEM_ACCESS")
+        .args(["-no-remote","-profile"]).arg(profile)
+        .spawn()?;
+    Ok(())
+}
+fn main(){
+    let exe=env::current_exe().unwrap();
+    let root=exe.parent().unwrap();
+    if let Err(e)=launch(root){
+        let log=root.join("launch-error.txt");
+        let _=fs::write(&log,e.to_string());
+        let _=Command::new("notepad.exe").arg(log).spawn();
+    }
+}

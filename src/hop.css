@@ -1,0 +1,54 @@
+:root[hop-theme] {
+ --hop-base:#e4e5e5; --hop-ink:#26272b; --hop-card:#f2f3f2; --hop-muted:#55585d;
+ --hop-line:color-mix(in srgb,var(--hop-ink) 13%,transparent);
+ --tab-min-height:32px!important; --tab-border-radius:16px!important;
+ --toolbar-bgcolor:var(--hop-base)!important; --toolbar-color:var(--hop-ink)!important;
+ --toolbar-field-background-color:var(--hop-card)!important;
+ --toolbar-field-color:var(--hop-ink)!important;
+ --toolbarbutton-border-radius:12px!important;
+ --tab-selected-bgcolor:var(--hop-ink)!important;
+ --tab-selected-textcolor:var(--hop-card)!important;
+}
+:root[hop-theme="dark"] {--hop-base:#1e1f23;--hop-card:#2d2e33;--hop-ink:#e7e8e9;--hop-muted:#b8bac0}
+@media (prefers-color-scheme:dark) {
+ :root[hop-theme="auto"] {--hop-base:#1e1f23;--hop-card:#2d2e33;--hop-ink:#e7e8e9;--hop-muted:#b8bac0}
+}
+:root[hop-theme] :is(#TabsToolbar,#nav-bar,#PersonalToolbar) {background:var(--hop-base)!important;color:var(--hop-ink)!important}
+:root[hop-theme] #nav-bar {box-shadow:none!important;border-top:0!important;padding:2px 8px 7px!important}
+:root[hop-theme] #navigator-toolbox {border-bottom:1px solid var(--hop-line)!important}
+:root[hop-theme]:not([verticaltabs]) #TabsToolbar {padding-block:3px 1px}
+:root[hop-theme] #TabsToolbar .titlebar-spacer[type="pre-tabs"] {width:8px!important}
+:root[hop-theme]:not([verticaltabs]) .tab-background {border-radius:16px!important;box-shadow:none!important;outline-offset:-1px!important}
+:root[hop-theme]:not([verticaltabs]) .tab-background[selected] {background:var(--hop-ink)!important;outline-color:transparent!important}
+:root[hop-theme]:not([verticaltabs]) .tabbrowser-tab[selected] .tab-content {color:var(--hop-card)!important;font-weight:600}
+:root[hop-theme] .tabbrowser-tab[pending] .tab-label {opacity:.68}
+:root[hop-theme] .tabbrowser-tab[pending] .tab-icon-image {filter:grayscale(1);opacity:.6}
+:root[hop-theme] #urlbar:not([open]) #urlbar-background {background:var(--hop-card)!important;border-radius:20px!important;border-color:var(--hop-line)!important}
+:root[hop-theme] #urlbar:not([open]) #urlbar-input {color:var(--hop-ink)!important;font-size:13px!important}
+:root[hop-theme] #urlbar:not([open]):not([focused]) #urlbar-input {text-align:center}
+:root[hop-theme] #urlbar:not([open]) .urlbar-input-container {padding-inline:7px!important}
+#hop-control {appearance:none;-moz-window-dragging:no-drag;align-items:center;gap:7px;padding:0 12px 0 2px;margin:3px 6px;border-radius:18px;color:var(--hop-ink);list-style-image:url("chrome://branding/content/icon64.png")}
+#hop-control .toolbarbutton-text {display:flex!important;font-size:15px;font-weight:700;letter-spacing:-.4px}
+#hop-control .toolbarbutton-icon {display:flex!important;width:31px!important;height:31px!important;padding:0!important}
+#hop-control:hover {background:var(--hop-card)}
+#hop-panel {--panel-background:var(--hop-card);--panel-border-radius:20px;--panel-padding:0}
+#hop-body {background:var(--hop-card);color:var(--hop-ink);padding:19px;width:345px}
+#hop-body label {margin:0 2px 5px;color:var(--hop-muted)}
+#hop-body #hop-status {font-size:21px;letter-spacing:-.5px;font-weight:650;color:var(--hop-ink)}
+#hop-body .hop-caption {font-weight:600;margin:12px 3px 5px}
+#hop-track {height:4px;border-radius:4px;background:var(--hop-base);margin:7px 2px 12px;overflow:hidden}
+#hop-track spacer {height:4px;background:var(--hop-ink);border-radius:4px}
+#hop-body .hop-segments {background:var(--hop-base);border-radius:12px;padding:2px}
+#hop-body button {appearance:none;flex:1;min-width:0;background:transparent;color:var(--hop-ink);border:0;border-radius:10px;padding:7px 3px;margin:1px}
+#hop-body button[aria-pressed="true"] {background:var(--hop-card);font-weight:600;box-shadow:0 1px 3px var(--hop-line)}
+#hop-body #hop-sleep {flex:none;font-weight:600;padding:10px;background:var(--hop-ink);color:var(--hop-card);border-radius:20px}
+#hop-body button:hover {opacity:.76}
+#hop-body button[disabled] {opacity:.48}
+#hop-body #hop-note {margin:7px 2px 0}
+#hop-body checkbox {color:var(--hop-ink);margin:6px 0 0}
+#hop-body checkbox label {margin:0;color:inherit}
+@media (prefers-reduced-motion:no-preference){#hop-control,#hop-body button {transition:background-color .14s,opacity .14s} #hop-track spacer {transition:width .18s ease}}
+@media (prefers-contrast) {
+ :root[hop-theme] {--hop-base:Canvas;--hop-card:Canvas;--hop-ink:CanvasText;--hop-muted:CanvasText;--hop-line:CanvasText}
+ #hop-body button[aria-pressed="true"] {outline:2px solid Highlight}
+}

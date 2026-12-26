@@ -1,0 +1,205 @@
+import socketserver
+import sys,pathlib,tempfile,subprocess,socket,time,json,threading,http.server,statistics
+P=pathlib.Path
+sys.path.insert(0,'work/lib')
+import psutil
+requests=[]
+class LocalServer(http.server.ThreadingHTTPServer):
+ def server_bind(self):
+  socketserver.TCPServer.server_bind(self)
+  self.server_name,self.server_port=self.server_address
+class Page(http.server.BaseHTTPRequestHandler):
+ def do_GET(self):
+  if self.path.startswith("/batch"):requests.append(self.path)
+  self.send_response(200);self.send_header('Content-Type','text/html');self.end_headers()
+  self.wfile.write(b"""<input id="note"><script>
+  window.buf=new Uint8Array(8*1024*1024);buf.fill(7);
+  for(let i=0;i<1200;i++){let p=document.createElement('p');p.textContent='Hop memory test '+i;document.body.append(p)}
+  document.title='Ready '+location.pathname
+  </script>""")
+ def log_message(self,*a): pass
+server=LocalServer(('127.0.0.1',0),Page)
+threading.Thread(target=server.serve_forever,daemon=True).start()
+url='http://127.0.0.1:%s/'%server.server_port
+urls=[url]
+if '--mixed' in sys.argv:
+ for i in range(2,6):
+  host='127.0.0.'+str(i)
+  extra=LocalServer((host,0),Page)
+  threading.Thread(target=extra.serve_forever,daemon=True).start()
+  urls.append('http://%s:%s/'%(host,extra.server_port))
+name=sys.argv[1]
+exe=P('native/firefox.exe').resolve() if name=='Hop' else P(r'C:\Program Files\Mozilla Firefox\firefox.exe')
+if '--preview' in sys.argv:exe=P('work/preview/firefox.exe').resolve()
+if '--full' in sys.argv:exe=P('obj/dist/bin/firefox.exe').resolve()
+if '--v2' in sys.argv:exe=P('work/v2/native/firefox.exe').resolve()
+if '--package' in sys.argv:exe=P('obj/dist/firefox/firefox.exe').resolve()
+profile=P(tempfile.mkdtemp(dir='work')).resolve()
+with socket.socket() as sock:
+ sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
+smoke='--ui' in sys.argv
+(profile/'user.js').write_text(f'user_pref("marionette.port",{port});\nuser_pref("browser.shell.checkDefaultBrowser",false);\nuser_pref("browser.aboutwelcome.enabled",false);\n')
+import os
+if '--single' in sys.argv:
+ with (profile/'user.js').open('a') as f:f.write('user_pref("dom.ipc.processCount.webIsolated",1);\n')
+if smoke:
+ with (profile/'user.js').open('a') as f:f.write('user_pref("remote.prefs.recommended",false);\n')
+proc=subprocess.Popen([exe,'-no-remote','-profile',profile,*([] if smoke else ['-headless']),'-marionette','-remote-allow-system-access','about:blank'],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS="1"),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+def run():
+ for _ in range(120):
+  try: s=socket.create_connection(('127.0.0.1',port),.5);break
+  except OSError:time.sleep(.5)
+ s.settimeout(60);f=s.makefile('rb')
+ def read():
+  n=b''
+  while (c:=f.read(1))!=b':':
+   if not c:raise EOFError
+   n+=c
+  return json.loads(f.read(int(n)))
+ print(read())
+ def call(method,**kw):
+  b=json.dumps([0,1,method,kw]).encode();s.sendall(str(len(b)).encode()+b':'+b)
+  _,_,err,res=read()
+  if err:raise Exception(err)
+  return res
+ pid=call('WebDriver:NewSession',capabilities={'alwaysMatch':{}})['capabilities']['moz:processID']
+ root=psutil.Process(pid)
+ call('Marionette:SetContext',value='chrome')
+ def js(code):
+  return call('WebDriver:ExecuteScript',script='const b=window.gBrowser;'+code,args=[],newSandbox=True)['value']
+ def measure(label):
+  time.sleep(4);rows=[]
+  for i in range(5):
+   group=[root]+root.children(recursive=True)
+   uss=rss=0
+   for p in group:
+    try:
+     rss+=p.memory_info().rss;uss+=p.memory_full_info().uss
+    except psutil.NoSuchProcess:pass
+   rows.append([len(group),round(uss/2**20,1),round(rss/2**20,1)])
+   time.sleep(.4)
+  print(label, list(map(statistics.median,zip(*rows))),js('return [b.tabs.length,Array.from(b.tabs).filter(t=>t.hasAttribute("pending")).length,typeof window.Hop]'))
+ try:
+  if smoke:
+   time.sleep(2)
+   print(js("""return {sandbox:Services.prefs.getIntPref('security.sandbox.content.level',-1),phishing:Services.prefs.getBoolPref('browser.safebrowsing.phishing.enabled',false),malware:Services.prefs.getBoolPref('browser.safebrowsing.malware.enabled',false),fission:Services.appinfo.fissionAutostart,hopCheck:typeof ChromeUtils.importESModule("moz-src:///browser/components/tabbrowser/TabUnloader.sys.mjs").TabUnloader.hopCanDiscard}"""))
+   print(js("""const c=document.getElementById('hop-control');c.doCommand();
+   return [document.title,c.getBoundingClientRect().width,window.getComputedStyle(c).backgroundColor,Services.prefs.getIntPref('hop.minutes'),Services.prefs.getBoolPref('datareporting.healthreport.uploadEnabled')]"""))
+   time.sleep(1)
+   print(js("""const p=document.getElementById('hop-panel');let buttons=p.querySelectorAll('button');buttons[7].doCommand();
+   return [p.state,p.getBoundingClientRect().height,document.documentElement.getAttribute('hop-theme'),Array.from(buttons,b=>[b.label,b.clientWidth,b.scrollWidth])]"""))
+   if '--design' in sys.argv:
+    state=js("""const c=document.getElementById('hop-control'),p=document.getElementById('hop-panel');
+    const icon=c.querySelector('.toolbarbutton-icon');
+    return [c.getBoundingClientRect().x,c.getBoundingClientRect().width,icon?.getBoundingClientRect().width,
+     window.getComputedStyle(c).listStyleImage,p.state,p.getBoundingClientRect().width,
+     window.getComputedStyle(b.selectedTab.querySelector('.tab-background')).backgroundColor]""")
+    print("header",state)
+    js('document.getElementById("hop-panel").hidePopup(); window.BrowserCommands.openTab()')
+    time.sleep(2)
+    print("newtab",js("return [b.selectedBrowser.currentURI.spec,b.tabs.length]"))
+    call("Marionette:SetContext",value="content")
+    handles=call("WebDriver:GetWindowHandles")
+    call("WebDriver:SwitchToWindow",handle=handles[-1])
+    panel=call("WebDriver:ExecuteScript",script="""return [document.documentURI,document.body.id,
+      document.querySelector('img')?.naturalWidth,window.getComputedStyle(document.body).display,document.body.innerText.slice(0,100)]""",args=[],newSandbox=True)["value"]
+    print("start",panel)
+    assert state[1]>40 and state[2]>20 and state[4]=="open"
+    assert panel[1]=='hop-start' and panel[2]>0 and panel[3]=='grid'
+    return
+   if '--keep' in sys.argv:
+    state=js("""const toggle=document.getElementById("hop-keep");toggle.click();
+    return [toggle.checked,Services.prefs.getBoolPref("hop.keepLoaded"),document.getElementById("hop-defer").disabled]""")
+    print("keep",state)
+    assert state==[True,True,True]
+    items=[url+'batch'+str(i) for i in range(8)]
+    js('document.getElementById("hop-panel").hidePopup();b.loadTabs('+json.dumps(items)+',{replace:true,inBackground:false,triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()})')
+    for _ in range(80):
+     if js('return b.tabs.length===8 && Array.from(b.tabs).every(t=>t.label.startsWith("Ready"))'):break
+     time.sleep(.25)
+    assert len(set(requests))==8
+    js("""for(const t of b.tabs)if(!t.selected)Object.defineProperty(t,'lastAccessed',{configurable:true,value:Date.now()-3600000});
+    window.Hop.run(false).then(n=>window.n=n).catch(e=>window.n=String(e))""")
+    time.sleep(2)
+    result=js("return [window.n,b.tabs.length,Array.from(b.tabs).filter(t=>t.hasAttribute('pending')).length]")
+    print('automatic unload',result)
+    assert result==[0,8,0]
+    call('Marionette:SetContext',value='content')
+    result=call('WebDriver:ExecuteScript',script="""const c=document.createElement('canvas');c.width=2049;c.height=1050;
+    const g=c.getContext('2d');g.fillStyle='rgb(12,34,56)';g.fillRect(0,0,c.width,c.height);document.body.prepend(c);window.scrollTo(0,300);
+    return Array.from(g.getImageData(2048,1049,1,1).data);""",args=[],newSandbox=True)['value']
+    print("canvas",result)
+    assert result==[12,34,56,255]
+    return
+   js('document.getElementById("hop-panel").hidePopup();for(let i=0;i<5;i++)b.addTrustedTab("'+url+'"+i)')
+   time.sleep(5)
+   js("""b.pinTab(b.tabs[1]);Services.prefs.setIntPref('hop.minutes',1);
+   for(const t of b.tabs)if(!t.selected)Object.defineProperty(t,'lastAccessed',{configurable:true,value:Date.now()-120000});
+   window.Hop.run(false).then(n=>window.n=n).catch(e=>window.n=String(e))""")
+   time.sleep(3)
+   print(js("return [window.n,b.pinnedTabCount,Array.from(b.tabs,t=>[t.pinned,t.selected,t.hasAttribute('pending')])]"))
+   target=js("const t=Array.from(b.tabs).find(t=>t.hasAttribute('pending'));const url=t.linkedBrowser.currentURI.spec;b.selectedTab=t;return [url,Array.from(b.tabs).indexOf(t)]")
+   time.sleep(3)
+   call("Marionette:SetContext",value="content")
+   target,index=target
+   handles=call("WebDriver:GetWindowHandles")
+   print("handles",index,handles)
+   call("WebDriver:SwitchToWindow",handle=handles[index])
+   state=call("WebDriver:ExecuteScript",script="return [location.href,document.title,document.querySelectorAll('p').length,document.readyState]",args=[],newSandbox=True)["value"]
+   print("restore",target,state)
+   assert state[0]==target and state[2:]==[1200,"complete"]
+   return
+  measure('start')
+  if '--batch' in sys.argv:
+   total=60 if '--large' in sys.argv else 20
+   batch=[urls[i%len(urls)]+'batch'+str(i) for i in range(total)]
+   js('b.loadTabs('+json.dumps(batch)+',{replace:true,inBackground:false,triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()})')
+   for _ in range(120):
+    if js('return b.tabs.length==='+str(total)+' && Array.from(b.tabs).every(t=>t.hasAttribute("pending")||t.label.startsWith("Ready"))'):break
+    time.sleep(.25)
+   measure('batch')
+   print('requests',len(set(requests)))
+   if name=='Hop' and '--v2' not in sys.argv:assert set(requests)=={'/batch0'},requests
+   else:assert len(set(requests))==total,requests
+   js('b.selectedTab=b.tabs[12]')
+   time.sleep(3)
+   print('opened',js('return [b.selectedBrowser.currentURI.spec,b.selectedTab.label]'))
+   assert '/batch12' in requests and js('return b.selectedTab.label')=='Ready /batch12'
+   return
+  js('b.selectedBrowser.loadURI(Services.io.newURI("'+url+'1"),{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()})')
+  for n in [5,10,20]:
+   js('const urls='+json.dumps(urls)+';while(b.tabs.length<'+str(n)+') b.addTrustedTab(urls[b.tabs.length%urls.length]+(b.tabs.length+1));')
+   for _ in range(100):
+    if js('return Array.from(b.tabs).every(t=>t.label.startsWith("Ready"))'):break
+    time.sleep(.3)
+   else:raise Exception(js('return Array.from(b.tabs,t=>t.label)'))
+   measure(n)
+  print("processes",js("return [Services.appinfo.fissionAutostart,Services.prefs.getIntPref('dom.ipc.processCount.webIsolated',-1),Array.from(new Set(Array.from(b.tabs,t=>t.linkedBrowser.browsingContext.currentWindowGlobal.osPid))).length]"))
+  if '--idle' in sys.argv:
+   time.sleep(130)
+   measure('idle130')
+   if name=='Hop' and '--v2' not in sys.argv:
+    pending=js('return Array.from(b.tabs).filter(t=>t.hasAttribute("pending")).length')
+    assert pending==16,pending
+    js('Services.prefs.setIntPref("hop.cap",8);window.Hop.run(false).catch(e=>window.hopError=String(e))')
+    time.sleep(3)
+    measure('cap8-after')
+    assert js('return Array.from(b.tabs).filter(t=>t.hasAttribute("pending")).length')==16
+    js('Services.prefs.setIntPref("hop.minutes",0)')
+  if '--quick' in sys.argv:return
+  for cycle in range(4):
+   if name=='Hop': js('window.Hop.run(true).catch(e=>window.hopError=String(e))')
+   else:js('(async()=>{for(const t of Array.from(b.tabs).slice(1)){await b.prepareDiscardBrowser(t);b.discardBrowser(t)}})()')
+   time.sleep(2)
+   print('error',js('return window.hopError || null'))
+   measure('sleep'+str(cycle))
+   if cycle<3:
+    for i in list(range(1,20))+[0]:
+     js('b.selectedTab=b.tabs['+str(i)+']')
+     time.sleep(.18)
+    time.sleep(3)
+    print('restored',js('return Array.from(b.tabs).filter(t=>!t.hasAttribute("pending") && t.label.startsWith("Ready") && !t.hasAttribute("busy")).length'))
+ finally:call('Marionette:Quit',flags=['eForceQuit'])
+run()
+
+

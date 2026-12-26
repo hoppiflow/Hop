@@ -1,0 +1,14 @@
+mk_add_options MOZ_OBJDIR=D:/Hop/obj
+ac_add_options --enable-application=browser
+ac_add_options --with-branding=browser/branding/unofficial
+ac_add_options --enable-bootstrap
+ac_add_options --disable-debug-symbols
+ac_add_options --disable-tests
+ac_add_options --disable-updater
+ac_add_options --disable-crashreporter
+ac_add_options --disable-maintenance-service
+ac_add_options --disable-default-browser-agent
+ac_add_options --disable-backgroundtasks
+ac_add_options --disable-profiling
+export VC_PATH="D:/visual/VC/Tools/MSVC/14.44.35207"
+export WINDOWSSDKDIR="C:/Program Files (x86)/Windows Kits/10"

@@ -1,0 +1,572 @@
+--- a/browser/base/content/browser-init.js
++++ b/browser/base/content/browser-init.js
+@@ -1197,3 +1197,296 @@
+     );
+   },
+ };
++
++/* Hop desktop */
++delayedStartupPromise.then(() => {
++  const prefs=Services.prefs;
++  const x=(tag,parent,label)=>{
++    const node=document.createXULElement(tag);
++    if(label) node.setAttribute(tag==="label"?"value":"label",label);
++    parent?.append(node);
++    return node;
++  };
++  const button=x("toolbarbutton",null,"Hop");
++  button.id="hop-control";
++  button.setAttribute("tooltiptext","Память и оформление");
++  button.setAttribute("aria-haspopup","true");
++  function place(){
++    const tabs=document.getElementById("TabsToolbar-customization-target");
++    const vertical=document.documentElement.hasAttribute("verticaltabs");
++    (vertical||!tabs?document.getElementById("PanelUI-button"):tabs).before(button);
++  }
++  place();
++  const placement=new MutationObserver(place);
++  placement.observe(document.documentElement,{attributes:true,attributeFilter:["verticaltabs"]});
++  window.addEventListener("unload",()=>placement.disconnect(),{once:true});
++  let panel, status, detail, meter, interval, policy, busy=false;
++  const keep=()=>prefs.getBoolPref("hop.keepLoaded",false);
++  const minutes=()=>keep()?0:prefs.getIntPref("hop.minutes",20);
++  const cap=()=>Math.max(0,prefs.getIntPref("hop.cap",4));
++  const theme=()=>prefs.getStringPref("hop.theme","auto");
++  const syncTheme=()=>document.documentElement.setAttribute("hop-theme",theme());
++  syncTheme();
++  const live=()=>Array.from(gBrowser.tabs).filter(t=>!t.hasAttribute("pending")&&!t.closing);
++  function refresh(){
++    if(!panel)return;
++    const n=live().length,total=gBrowser.tabs.length;
++    status.value=n+" из "+total+" в памяти";
++    detail.value="Выгружено  ·  "+(total-n);
++    meter.style.width=(100*n/Math.max(1,total))+"%";
++    panel.querySelector("#hop-keep").checked=keep();
++    panel.querySelector("#hop-defer").disabled=keep();
++    panel.querySelector("#hop-defer").checked=!keep()&&prefs.getBoolPref("hop.deferBatch",true);
++    panel.querySelector("#hop-note").value=keep()?"Автовыгрузка Hop отключена":"Сверх лимита — после 60–90 с простоя";
++    for(const node of panel.querySelectorAll("[data-pref]")){
++      const active=node.dataset.value===String(node.dataset.pref==="minutes"?minutes():node.dataset.pref==="cap"?cap():theme());
++      node.setAttribute("aria-pressed",active);
++      if(node.dataset.pref!=="theme")node.disabled=keep();
++    }
++  }
++  const safe=t=>t.isConnected && !t.selected && !t.pinned && !t.closing && !t.undiscardable &&
++    !t.soundPlaying && !t.pictureinpicture && !["pending","busy","sharing","multiselected","attention"].some(k=>t.hasAttribute(k)) &&
++    ["http","https"].includes(t.linkedBrowser?.currentURI?.scheme);
++  const age=t=>Math.max(0,Math.floor((Date.now()-t.lastAccessed)/1000));
++  async function run(manual=false){
++    if(busy || window.closed)return 0;
++    busy=true;
++    try {
++      const tabs=live(),n=tabs.length,m=minutes();
++      if(n<=1 || (!manual && (!m || n<=3)))return 0;
++      policy??=(()=>{
++
++function asmFunc(imports) {
++ var buffer = new ArrayBuffer(65536);
++ var HEAP8 = new Int8Array(buffer);
++ var HEAP16 = new Int16Array(buffer);
++ var HEAP32 = new Int32Array(buffer);
++ var HEAPU8 = new Uint8Array(buffer);
++ var HEAPU16 = new Uint16Array(buffer);
++ var HEAPU32 = new Uint32Array(buffer);
++ var HEAPF32 = new Float32Array(buffer);
++ var HEAPF64 = new Float64Array(buffer);
++ var Math_imul = Math.imul;
++ var Math_fround = Math.fround;
++ var Math_abs = Math.abs;
++ var Math_clz32 = Math.clz32;
++ var Math_min = Math.min;
++ var Math_max = Math.max;
++ var Math_floor = Math.floor;
++ var Math_ceil = Math.ceil;
++ var Math_trunc = Math.trunc;
++ var Math_sqrt = Math.sqrt;
++ function $0($0_1, $1_1) {
++  $0_1 = $0_1 | 0;
++  $1_1 = $1_1 | 0;
++  if (!$1_1) {
++   $1_1 = $0_1 - 3 | 0;
++   $1_1 = $0_1 >>> 0 >= $1_1 >>> 0 ? $1_1 : 0;
++   $0_1 = $0_1 >>> 0 > 19 ? 5 : 3;
++   return ($0_1 >>> 0 > $1_1 >>> 0 ? $1_1 : $0_1) | 0;
++  }
++  return $0_1 - (($0_1 | 0) != 0) | 0;
++ }
++ 
++ function $1($0_1, $1_1) {
++  $0_1 = $0_1 | 0;
++  $1_1 = $1_1 | 0;
++  var $2_1 = 0;
++  block1 : {
++   if (!(!$0_1 | $1_1 >>> 0 < 4)) {
++    $0_1 = $0_1 >>> 0 >= 1440 ? 1440 : $0_1;
++    if ($1_1 >>> 0 > 29) {
++     break block1
++    }
++    if ($1_1 >>> 0 <= 19) {
++     return Math_imul($0_1, $1_1 >>> 0 > 9 ? 45 : 60) | 0
++    }
++    $2_1 = Math_imul($0_1, 30);
++   }
++   return $2_1 | 0;
++  }
++  return Math_imul($0_1, 20) | 0;
++ }
++ 
++ function $2($0_1, $1_1, $2_1, $3_1, $4_1) {
++  $0_1 = $0_1 | 0;
++  $1_1 = $1_1 | 0;
++  $2_1 = $2_1 | 0;
++  $3_1 = $3_1 | 0;
++  $4_1 = $4_1 | 0;
++  var $5 = 0, wasm2js_i32$0 = 0, wasm2js_i32$1 = 0, wasm2js_i32$2 = 0, wasm2js_i32$3 = 0, wasm2js_i32$4 = 0, wasm2js_i32$5 = 0;
++  $5 = !$0_1;
++  return (wasm2js_i32$0 = $5, wasm2js_i32$1 = (wasm2js_i32$3 = $5, wasm2js_i32$4 = $1($2_1, $3_1) - 1 >>> 0 < $1_1 >>> 0, wasm2js_i32$5 = $4_1, wasm2js_i32$5 ? wasm2js_i32$3 : wasm2js_i32$4), wasm2js_i32$2 = $0_1, wasm2js_i32$2 ? wasm2js_i32$0 : wasm2js_i32$1) | 0;
++ }
++ 
++ function $3($0_1, $1_1, $2_1) {
++  $0_1 = $0_1 | 0;
++  $1_1 = $1_1 | 0;
++  $2_1 = $2_1 | 0;
++  var $3_1 = 0;
++  if (!(!$1_1 | !$2_1)) {
++   $1_1 = $0_1 - ($1_1 >>> 0 <= 3 ? 3 : $1_1) | 0;
++   $0_1 = $0_1 >>> 0 >= $1_1 >>> 0 ? $1_1 : 0;
++   $3_1 = $0_1 >>> 0 >= 20 ? 20 : $0_1;
++  }
++  return $3_1 | 0;
++ }
++ 
++ function $4($0_1) {
++  $0_1 = $0_1 | 0;
++  return ($0_1 >>> 0 < 5 ? 60 : 90) | 0;
++ }
++ 
++ function __wasm_memory_size() {
++  return buffer.byteLength / 65536 | 0;
++ }
++ 
++ function __wasm_memory_grow(pagesToAdd) {
++  pagesToAdd = pagesToAdd | 0;
++  var oldPages = __wasm_memory_size() | 0;
++  var newPages = oldPages + pagesToAdd | 0;
++  if ((oldPages < newPages) && (newPages < 65536)) {
++   var newBuffer = new ArrayBuffer(Math_imul(newPages, 65536));
++   var newHEAP8 = new Int8Array(newBuffer);
++   newHEAP8.set(HEAP8);
++   HEAP8 = new Int8Array(newBuffer);
++   HEAP16 = new Int16Array(newBuffer);
++   HEAP32 = new Int32Array(newBuffer);
++   HEAPU8 = new Uint8Array(newBuffer);
++   HEAPU16 = new Uint16Array(newBuffer);
++   HEAPU32 = new Uint32Array(newBuffer);
++   HEAPF32 = new Float32Array(newBuffer);
++   HEAPF64 = new Float64Array(newBuffer);
++   buffer = newBuffer;
++  }
++  return oldPages;
++ }
++ 
++ return {
++  "memory": Object.create(Object.prototype, {
++   "grow": {
++    "value": __wasm_memory_grow
++   }, 
++   "buffer": {
++    "get": function () {
++     return buffer;
++    }
++    
++   }
++  }), 
++  "budget": $0, 
++  "delay": $1, 
++  "eligible": $2, 
++  "excess": $3, 
++  "grace": $4
++ };
++}
++
++var retasmFunc = asmFunc({
++});
++
++return retasmFunc;})();
++      const target=cap();
++      const excess=manual?0:policy.excess(n,target,m);
++      const grace=policy.grace(target);
++      const candidates=excess?new Set(tabs.filter(safe).sort((a,b)=>a.lastAccessed-b.lastAccessed).slice(0,excess)):null;
++      const eligible=t=>safe(t)&&(policy.eligible(0,age(t),m,n,manual) ||
++        (candidates?.has(t) && age(t)>=grace));
++      // Avoid cross-window process accounting until a tab is actually due.
++      if(!tabs.some(eligible))return 0;
++      const {TabUnloader:u}=ChromeUtils.importESModule("moz-src:///browser/components/tabbrowser/TabUnloader.sys.mjs");
++      const cutoff=manual?0:Math.min(policy.delay(m,n),excess?grace:Infinity)*1000;
++      const limit=excess||policy.budget(n,manual);
++      let count=0;
++      for(const row of await u.getSortedTabs(cutoff,undefined,gBrowser)){
++        if(count>=limit || window.closed || (!manual && (minutes()!==m || cap()!==target || live().length<=Math.max(3,excess?target:3))))break;
++        const t=row.tab;
++        if(row.gBrowser!==gBrowser || !u.isDiscardable(row) || !eligible(t))continue;
++        await gBrowser.prepareDiscardBrowser(t);
++        if(!manual && (cap()!==target || minutes()!==m || live().length<=(excess?target:3)))break;
++        if(!eligible(t) || !u.hopCanDiscard(t) || !gBrowser.discardBrowser(t))continue;
++        count++;
++        if(count && count%3===0)await new Promise(resolve=>window.setTimeout(resolve,0));
++      }
++      return count;
++    }finally{busy=false;refresh()}
++  }
++  window.Hop={run};
++  function schedule(){
++    window.clearInterval(interval);
++    if(minutes()>0)interval=window.setInterval(()=>{
++      if(gBrowser.tabs.length>3)window.requestIdleCallback(()=>run().catch(console.error),{timeout:10000});
++    },30000);
++  }
++  schedule();
++  prefs.addObserver("hop.minutes",schedule);
++  prefs.addObserver("hop.keepLoaded",schedule);
++  prefs.addObserver("hop.theme",syncTheme);
++  window.addEventListener("unload",()=>{
++    prefs.removeObserver("hop.minutes",schedule);
++    prefs.removeObserver("hop.keepLoaded",schedule);
++    prefs.removeObserver("hop.theme",syncTheme);
++  },{once:true});
++  function createPanel(){
++    panel=x("panel",document.getElementById("mainPopupSet"));
++    panel.id="hop-panel";
++    const box=x("vbox",panel);
++    box.id="hop-body";
++    const head=x("hbox",box);
++    status=x("label",head);
++    status.id="hop-status";
++    detail=x("label",box);
++    const track=x("hbox",box);
++    track.id="hop-track";
++    meter=x("spacer",track);
++    const action=x("button",box,"Выгрузить фоновые вкладки");
++    action.id="hop-sleep";
++    action.addEventListener("command",async()=>{
++      action.disabled=true;
++      try{detail.value="Сейчас выгружено  ·  "+await run(true)}
++      catch(e){detail.value="Не удалось выгрузить вкладки";console.error(e)}
++      finally{action.disabled=false}
++    });
++    function group(title,key,items){
++      x("label",box,title).className="hop-caption";
++      const row=x("hbox",box);
++      row.className="hop-segments";
++      for(const [value,name] of items){
++        const node=x("button",row,name);
++        node.dataset.pref=key;
++        node.dataset.value=value;
++        node.addEventListener("command",()=>{
++          if(key!=="theme")prefs.setIntPref("hop."+key,value);
++          else prefs.setStringPref("hop.theme",value);
++          refresh();
++        });
++      }
++    }
++    group("Время до выгрузки","minutes",[[0,"Выкл."],[5,"5 мин"],[20,"20 мин"],[60,"1 ч"]]);
++    group("Оформление","theme",[["auto","Система"],["light","Светлое"],["dark","Тёмное"]]);
++    group("Вкладок в памяти","cap",[[4,"4"],[8,"8"],[12,"12"],[0,"Без лим."]]);
++    const note=x("label",box,"Сверх лимита — после 60–90 с простоя");
++    note.id="hop-note";
++    note.style.fontSize="12px";
++    const defer=x("checkbox",box,"Загружать ссылки из группы по выбору");
++    defer.id="hop-defer";
++    const retain=x("checkbox",box,"Держать вкладки загруженными");
++    retain.id="hop-keep";
++    retain.addEventListener("command",()=>{
++      prefs.setBoolPref("hop.keepLoaded",retain.checked);
++      refresh();
++    });
++    defer.style.marginTop="10px";
++    defer.addEventListener("command",()=>prefs.setBoolPref("hop.deferBatch",defer.checked));
++    panel.addEventListener("popupshown",()=>{
++      defer.checked=prefs.getBoolPref("hop.deferBatch",true);
++      refresh();
++    });
++  }
++  button.addEventListener("command",()=>{
++    if(!panel)createPanel();
++    refresh();
++    panel.openPopup(button,"after_start");
++  });
++});
++
+--- a/browser/branding/unofficial/content/aboutDialog.css
++++ b/browser/branding/unofficial/content/aboutDialog.css
+@@ -23,3 +23,19 @@
+ #bottomBox {
+   padding: 15px 10px;
+ }
++
++/* Hop desktop */
++#hop-start {
++ margin:0;min-height:100vh;display:grid;place-items:center;
++ background:light-dark(#e4e5e5,#1e1f23);color:light-dark(#26272b,#e7e8e9);
++ font:14px "Segoe UI",sans-serif;
++}
++#hop-start main {text-align:center;padding:24px}
++#hop-start header {display:flex;align-items:center;justify-content:center;gap:13px}
++#hop-start h1 {margin:0;font-size:55px;letter-spacing:-3px;font-weight:680;line-height:1.15}
++#hop-start img {width:73px;height:73px}
++#hop-start section {display:flex;flex-wrap:wrap;justify-content:center;gap:20px;margin-top:38px}
++#hop-start span {display:flex;align-items:center;gap:8px}
++#hop-start kbd {font:600 12px "Segoe UI",sans-serif;padding:5px 9px;border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:8px}
++@media (prefers-contrast) {#hop-start {background:Canvas;color:CanvasText}}
++
+--- a/browser/themes/windows/browser.css
++++ b/browser/themes/windows/browser.css
+@@ -323,3 +323,60 @@
+ #context-sep-navigation {
+   padding-inline: 0;
+ }
++
++/* Hop desktop */
++:root[hop-theme] {
++ --hop-base:#e4e5e5; --hop-ink:#26272b; --hop-card:#f2f3f2; --hop-muted:#55585d;
++ --hop-line:color-mix(in srgb,var(--hop-ink) 13%,transparent);
++ --tab-min-height:32px!important; --tab-border-radius:16px!important;
++ --toolbar-bgcolor:var(--hop-base)!important; --toolbar-color:var(--hop-ink)!important;
++ --toolbar-field-background-color:var(--hop-card)!important;
++ --toolbar-field-color:var(--hop-ink)!important;
++ --toolbarbutton-border-radius:12px!important;
++ --tab-selected-bgcolor:var(--hop-ink)!important;
++ --tab-selected-textcolor:var(--hop-card)!important;
++}
++:root[hop-theme="dark"] {--hop-base:#1e1f23;--hop-card:#2d2e33;--hop-ink:#e7e8e9;--hop-muted:#b8bac0}
++@media (prefers-color-scheme:dark) {
++ :root[hop-theme="auto"] {--hop-base:#1e1f23;--hop-card:#2d2e33;--hop-ink:#e7e8e9;--hop-muted:#b8bac0}
++}
++:root[hop-theme] :is(#TabsToolbar,#nav-bar,#PersonalToolbar) {background:var(--hop-base)!important;color:var(--hop-ink)!important}
++:root[hop-theme] #nav-bar {box-shadow:none!important;border-top:0!important;padding:2px 8px 7px!important}
++:root[hop-theme] #navigator-toolbox {border-bottom:1px solid var(--hop-line)!important}
++:root[hop-theme]:not([verticaltabs]) #TabsToolbar {padding-block:3px 1px}
++:root[hop-theme] #TabsToolbar .titlebar-spacer[type="pre-tabs"] {width:8px!important}
++:root[hop-theme]:not([verticaltabs]) .tab-background {border-radius:16px!important;box-shadow:none!important;outline-offset:-1px!important}
++:root[hop-theme]:not([verticaltabs]) .tab-background[selected] {background:var(--hop-ink)!important;outline-color:transparent!important}
++:root[hop-theme]:not([verticaltabs]) .tabbrowser-tab[selected] .tab-content {color:var(--hop-card)!important;font-weight:600}
++:root[hop-theme] .tabbrowser-tab[pending] .tab-label {opacity:.68}
++:root[hop-theme] .tabbrowser-tab[pending] .tab-icon-image {filter:grayscale(1);opacity:.6}
++:root[hop-theme] #urlbar:not([open]) #urlbar-background {background:var(--hop-card)!important;border-radius:20px!important;border-color:var(--hop-line)!important}
++:root[hop-theme] #urlbar:not([open]) #urlbar-input {color:var(--hop-ink)!important;font-size:13px!important}
++:root[hop-theme] #urlbar:not([open]):not([focused]) #urlbar-input {text-align:center}
++:root[hop-theme] #urlbar:not([open]) .urlbar-input-container {padding-inline:7px!important}
++#hop-control {appearance:none;-moz-window-dragging:no-drag;align-items:center;gap:7px;padding:0 12px 0 2px;margin:3px 6px;border-radius:18px;color:var(--hop-ink);list-style-image:url("chrome://branding/content/icon64.png")}
++#hop-control .toolbarbutton-text {display:flex!important;font-size:15px;font-weight:700;letter-spacing:-.4px}
++#hop-control .toolbarbutton-icon {display:flex!important;width:31px!important;height:31px!important;padding:0!important}
++#hop-control:hover {background:var(--hop-card)}
++#hop-panel {--panel-background:var(--hop-card);--panel-border-radius:20px;--panel-padding:0}
++#hop-body {background:var(--hop-card);color:var(--hop-ink);padding:19px;width:345px}
++#hop-body label {margin:0 2px 5px;color:var(--hop-muted)}
++#hop-body #hop-status {font-size:21px;letter-spacing:-.5px;font-weight:650;color:var(--hop-ink)}
++#hop-body .hop-caption {font-weight:600;margin:12px 3px 5px}
++#hop-track {height:4px;border-radius:4px;background:var(--hop-base);margin:7px 2px 12px;overflow:hidden}
++#hop-track spacer {height:4px;background:var(--hop-ink);border-radius:4px}
++#hop-body .hop-segments {background:var(--hop-base);border-radius:12px;padding:2px}
++#hop-body button {appearance:none;flex:1;min-width:0;background:transparent;color:var(--hop-ink);border:0;border-radius:10px;padding:7px 3px;margin:1px}
++#hop-body button[aria-pressed="true"] {background:var(--hop-card);font-weight:600;box-shadow:0 1px 3px var(--hop-line)}
++#hop-body #hop-sleep {flex:none;font-weight:600;padding:10px;background:var(--hop-ink);color:var(--hop-card);border-radius:20px}
++#hop-body button:hover {opacity:.76}
++#hop-body button[disabled] {opacity:.48}
++#hop-body #hop-note {margin:7px 2px 0}
++#hop-body checkbox {color:var(--hop-ink);margin:6px 0 0}
++#hop-body checkbox label {margin:0;color:inherit}
++@media (prefers-reduced-motion:no-preference){#hop-control,#hop-body button {transition:background-color .14s,opacity .14s} #hop-track spacer {transition:width .18s ease}}
++@media (prefers-contrast) {
++ :root[hop-theme] {--hop-base:Canvas;--hop-card:Canvas;--hop-ink:CanvasText;--hop-muted:CanvasText;--hop-line:CanvasText}
++ #hop-body button[aria-pressed="true"] {outline:2px solid Highlight}
++}
++
+--- a/browser/app/profile/firefox.js
++++ b/browser/app/profile/firefox.js
+@@ -3994,3 +3994,39 @@
+ #ifdef XP_MACOSX
+   pref("browser.macAppMenu.setAsDefaultShown", false);
+ #endif
++
++/* Hop desktop */
++pref("browser.newtabpage.enabled", false);
++pref("browser.startup.homepage", "about:blank");
++pref("browser.newtabpage.activity-stream.showSponsored", false);
++pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
++pref("browser.urlbar.suggest.quicksuggest.sponsored", false);
++pref("browser.urlbar.suggest.quicksuggest.nonsponsored", false);
++pref("browser.discovery.enabled", false);
++pref("browser.newtab.preload", false);
++pref("dom.ipc.processPrelaunch.enabled", false);
++pref("browser.sessionstore.restore_on_demand", true);
++pref("browser.sessionstore.restore_pinned_tabs_on_demand", true);
++pref("browser.cache.memory.capacity", 32768);
++pref("datareporting.healthreport.uploadEnabled", false);
++pref("datareporting.policy.dataSubmissionEnabled", false);
++pref("toolkit.telemetry.enabled", false);
++pref("toolkit.telemetry.unified", false);
++pref("browser.ml.enable", false);
++pref("browser.ml.chat.enabled", false);
++pref("browser.shell.checkDefaultBrowser", false);
++pref("browser.aboutwelcome.enabled", false);
++pref("browser.startup.firstrunSkipsHomepage", true);
++pref("hop.minutes", 20);
++pref("hop.theme", "auto");
++
++pref("dom.ipc.processCount.webIsolated", 1);
++pref("hop.cap", 4);
++pref("hop.deferBatch", true);
++
++pref("hop.keepLoaded", false);
++pref("gfx.webrender.picture-tile-width", 256);
++pref("gfx.webrender.picture-tile-height", 256);
++pref("gfx.webrender.max-shared-surface-size", 1024);
++pref("gfx.webrender.compositor.surface-pool-size", 12);
++
+--- a/browser/branding/unofficial/locales/en-US/brand.ftl
++++ b/browser/branding/unofficial/locales/en-US/brand.ftl
+@@ -16,12 +16,12 @@
+ ## For further details, consult:
+ ## https://mozilla-l10n.github.io/styleguides/mozilla_general/#brands-copyright-and-trademark
+ 
+--brand-shorter-name = Nightly
+--brand-short-name = Nightly
+--brand-shortcut-name = Nightly
+--brand-full-name = Nightly
++-brand-shorter-name = Hop
++-brand-short-name = Hop
++-brand-shortcut-name = Hop
++-brand-full-name = Hop
+ # This brand name can be used in messages where the product name needs to
+ # remain unchanged across different versions (Nightly, Beta, etc.).
+--brand-product-name = Firefox
++-brand-product-name = Hop
+ -vendor-short-name = Mozilla
+ trademarkInfo = { " " }
+--- a/browser/base/content/blanktab.html
++++ b/browser/base/content/blanktab.html
+@@ -9,7 +9,18 @@
+     <meta name="color-scheme" content="light dark" />
+     <meta
+       http-equiv="Content-Security-Policy"
+-      content="default-src 'none'; style-src chrome:; object-src 'none'"
++      content="default-src 'none'; style-src chrome:; img-src chrome://branding; object-src 'none'"
+     />
++    <link rel="stylesheet" href="chrome://branding/content/aboutDialog.css" />
+   </head>
++  <body id="hop-start">
++    <main>
++      <header><img src="chrome://branding/content/icon128.png" alt="" /><h1>Hop</h1></header>
++      <section lang="ru">
++        <span><kbd>Ctrl L</kbd>Поиск</span>
++        <span><kbd>Ctrl B</kbd>Закладки</span>
++        <span><kbd>Ctrl H</kbd>История</span>
++      </section>
++    </main>
++  </body>
+ </html>
+--- a/gfx/webrender_bindings/src/bindings.rs
++++ b/gfx/webrender_bindings/src/bindings.rs
+@@ -1966,7 +1966,15 @@
+         None
+     };
+ 
+-    let texture_cache_config = if is_main_window {
++    let texture_cache_config = if is_main_window && cfg!(target_os = "windows") {
++        // Allocate smaller atlases on demand, retaining standalone large images.
++        TextureCacheConfig {
++            color8_linear_texture_size: 1024,
++            color8_glyph_texture_size: 1024,
++            alpha8_glyph_texture_size: 1024,
++            ..TextureCacheConfig::DEFAULT
++        }
++    } else if is_main_window {
+         TextureCacheConfig::DEFAULT
+     } else {
+         TextureCacheConfig {
+--- a/browser/branding/unofficial/configure.sh
++++ b/browser/branding/unofficial/configure.sh
+@@ -2,5 +2,5 @@
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ 
+-MOZ_APP_DISPLAYNAME=Nightly
++MOZ_APP_DISPLAYNAME=Hop
+ MOZ_MACBUNDLE_ID=nightlyunofficial
+--- a/browser/branding/unofficial/branding.nsi
++++ b/browser/branding/unofficial/branding.nsi
+@@ -8,8 +8,8 @@
+ 
+ # BrandFullNameInternal is used for some registry and file system values
+ # instead of BrandFullName and typically should not be modified.
+-!define BrandFullNameInternal "Mozilla Developer Preview"
+-!define BrandFullName         "Mozilla Developer Preview"
++!define BrandFullNameInternal "Hop"
++!define BrandFullName         "Hop"
+ !define CompanyName           "mozilla.org"
+ !define URLInfoAbout          "https://www.mozilla.org"
+ !define HelpLink              "https://support.mozilla.org"
+--- a/browser/components/tabbrowser/TabUnloader.sys.mjs
++++ b/browser/components/tabbrowser/TabUnloader.sys.mjs
+@@ -166,6 +166,11 @@
+       Ci.nsIAvailableMemoryWatcherBase
+     );
+     watcher.registerTabUnloader(this);
++  },
++
++  // Recheck streams and private state after async session preparation.
++  hopCanDiscard(tab) {
++    return determineTabBaseWeight({ tab }, DefaultTabUnloaderMethods) === 0;
+   },
+ 
+   isDiscardable(tab) {
+@@ -238,7 +243,8 @@
+    */
+   async getSortedTabs(
+     minInactiveDuration = kMinInactiveDurationInMs,
+-    tabMethods = DefaultTabUnloaderMethods
++    tabMethods = DefaultTabUnloaderMethods,
++    hopOwner = null
+   ) {
+     let tabs = [];
+ 
+@@ -246,6 +252,9 @@
+ 
+     let lowestWeight = 1000;
+     for (let tab of tabMethods.iterateTabs()) {
++      if (hopOwner && tab.gBrowser !== hopOwner) {
++        continue;
++      }
+       if (
+         typeof minInactiveDuration == "number" &&
+         now - tab.tab.lastAccessed < minInactiveDuration
+--- a/browser/components/tabbrowser/Tabbrowser.sys.mjs
++++ b/browser/components/tabbrowser/Tabbrowser.sys.mjs
+@@ -2894,6 +2894,26 @@
+       };
+       if (targetTabIndex > -1) {
+         params.tabIndex = ++tabNum;
++      }
++      // A bookmark batch can keep unopened GETs in SessionStore.
++      if (
++        !Services.prefs.getBoolPref("hop.keepLoaded", false) &&
++        Services.prefs.getBoolPref("hop.deferBatch", true) &&
++        triggeringPrincipal?.isSystemPrincipal &&
++        !params.postData && !policyContainer && !fromExternal &&
++        !allowInheritPrincipal && !tabGroup &&
++        !lazy.PrivateBrowsingUtils.isWindowPrivate(this.documentGlobal) &&
++        /^https?:\/\//i.test(aURIs[i])
++      ) {
++        try {
++          const address = Services.io.newURI(aURIs[i]);
++          if (address.host && !address.userPass) {
++            params.createLazyBrowser = true;
++            params.lazyTabTitle = address.displayHost;
++          }
++        } catch {
++          // Leave malformed input to the normal fixup path.
++        }
+       }
+       let tab = this.addTab(aURIs[i], params);
+       tabs.push(tab);

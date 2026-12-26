@@ -1,0 +1,161 @@
+delayedStartupPromise.then(() => {
+  const prefs=Services.prefs;
+  const x=(tag,parent,label)=>{
+    const node=document.createXULElement(tag);
+    if(label) node.setAttribute(tag==="label"?"value":"label",label);
+    parent?.append(node);
+    return node;
+  };
+  const button=x("toolbarbutton",null,"Hop");
+  button.id="hop-control";
+  button.setAttribute("tooltiptext","Память и оформление");
+  button.setAttribute("aria-haspopup","true");
+  function place(){
+    const tabs=document.getElementById("TabsToolbar-customization-target");
+    const vertical=document.documentElement.hasAttribute("verticaltabs");
+    (vertical||!tabs?document.getElementById("PanelUI-button"):tabs).before(button);
+  }
+  place();
+  const placement=new MutationObserver(place);
+  placement.observe(document.documentElement,{attributes:true,attributeFilter:["verticaltabs"]});
+  window.addEventListener("unload",()=>placement.disconnect(),{once:true});
+  let panel, status, detail, meter, interval, policy, busy=false;
+  const keep=()=>prefs.getBoolPref("hop.keepLoaded",false);
+  const minutes=()=>keep()?0:prefs.getIntPref("hop.minutes",20);
+  const cap=()=>Math.max(0,prefs.getIntPref("hop.cap",4));
+  const theme=()=>prefs.getStringPref("hop.theme","auto");
+  const syncTheme=()=>document.documentElement.setAttribute("hop-theme",theme());
+  syncTheme();
+  const live=()=>Array.from(gBrowser.tabs).filter(t=>!t.hasAttribute("pending")&&!t.closing);
+  function refresh(){
+    if(!panel)return;
+    const n=live().length,total=gBrowser.tabs.length;
+    status.value=n+" из "+total+" в памяти";
+    detail.value="Выгружено  ·  "+(total-n);
+    meter.style.width=(100*n/Math.max(1,total))+"%";
+    panel.querySelector("#hop-keep").checked=keep();
+    panel.querySelector("#hop-defer").disabled=keep();
+    panel.querySelector("#hop-defer").checked=!keep()&&prefs.getBoolPref("hop.deferBatch",true);
+    panel.querySelector("#hop-note").value=keep()?"Автовыгрузка Hop отключена":"Сверх лимита — после 60–90 с простоя";
+    for(const node of panel.querySelectorAll("[data-pref]")){
+      const active=node.dataset.value===String(node.dataset.pref==="minutes"?minutes():node.dataset.pref==="cap"?cap():theme());
+      node.setAttribute("aria-pressed",active);
+      if(node.dataset.pref!=="theme")node.disabled=keep();
+    }
+  }
+  const safe=t=>t.isConnected && !t.selected && !t.pinned && !t.closing && !t.undiscardable &&
+    !t.soundPlaying && !t.pictureinpicture && !["pending","busy","sharing","multiselected","attention"].some(k=>t.hasAttribute(k)) &&
+    ["http","https"].includes(t.linkedBrowser?.currentURI?.scheme);
+  const age=t=>Math.max(0,Math.floor((Date.now()-t.lastAccessed)/1000));
+  async function run(manual=false){
+    if(busy || window.closed)return 0;
+    busy=true;
+    try {
+      const tabs=live(),n=tabs.length,m=minutes();
+      if(n<=1 || (!manual && (!m || n<=3)))return 0;
+      policy??=(()=>{
+@POLICY@
+return retasmFunc;})();
+      const target=cap();
+      const excess=manual?0:policy.excess(n,target,m);
+      const grace=policy.grace(target);
+      const candidates=excess?new Set(tabs.filter(safe).sort((a,b)=>a.lastAccessed-b.lastAccessed).slice(0,excess)):null;
+      const eligible=t=>safe(t)&&(policy.eligible(0,age(t),m,n,manual) ||
+        (candidates?.has(t) && age(t)>=grace));
+      // Avoid cross-window process accounting until a tab is actually due.
+      if(!tabs.some(eligible))return 0;
+      const {TabUnloader:u}=ChromeUtils.importESModule("moz-src:///browser/components/tabbrowser/TabUnloader.sys.mjs");
+      const cutoff=manual?0:Math.min(policy.delay(m,n),excess?grace:Infinity)*1000;
+      const limit=excess||policy.budget(n,manual);
+      let count=0;
+      for(const row of await u.getSortedTabs(cutoff,undefined,gBrowser)){
+        if(count>=limit || window.closed || (!manual && (minutes()!==m || cap()!==target || live().length<=Math.max(3,excess?target:3))))break;
+        const t=row.tab;
+        if(row.gBrowser!==gBrowser || !u.isDiscardable(row) || !eligible(t))continue;
+        await gBrowser.prepareDiscardBrowser(t);
+        if(!manual && (cap()!==target || minutes()!==m || live().length<=(excess?target:3)))break;
+        if(!eligible(t) || !u.hopCanDiscard(t) || !gBrowser.discardBrowser(t))continue;
+        count++;
+        if(count && count%3===0)await new Promise(resolve=>window.setTimeout(resolve,0));
+      }
+      return count;
+    }finally{busy=false;refresh()}
+  }
+  window.Hop={run};
+  function schedule(){
+    window.clearInterval(interval);
+    if(minutes()>0)interval=window.setInterval(()=>{
+      if(gBrowser.tabs.length>3)window.requestIdleCallback(()=>run().catch(console.error),{timeout:10000});
+    },30000);
+  }
+  schedule();
+  prefs.addObserver("hop.minutes",schedule);
+  prefs.addObserver("hop.keepLoaded",schedule);
+  prefs.addObserver("hop.theme",syncTheme);
+  window.addEventListener("unload",()=>{
+    prefs.removeObserver("hop.minutes",schedule);
+    prefs.removeObserver("hop.keepLoaded",schedule);
+    prefs.removeObserver("hop.theme",syncTheme);
+  },{once:true});
+  function createPanel(){
+    panel=x("panel",document.getElementById("mainPopupSet"));
+    panel.id="hop-panel";
+    const box=x("vbox",panel);
+    box.id="hop-body";
+    const head=x("hbox",box);
+    status=x("label",head);
+    status.id="hop-status";
+    detail=x("label",box);
+    const track=x("hbox",box);
+    track.id="hop-track";
+    meter=x("spacer",track);
+    const action=x("button",box,"Выгрузить фоновые вкладки");
+    action.id="hop-sleep";
+    action.addEventListener("command",async()=>{
+      action.disabled=true;
+      try{detail.value="Сейчас выгружено  ·  "+await run(true)}
+      catch(e){detail.value="Не удалось выгрузить вкладки";console.error(e)}
+      finally{action.disabled=false}
+    });
+    function group(title,key,items){
+      x("label",box,title).className="hop-caption";
+      const row=x("hbox",box);
+      row.className="hop-segments";
+      for(const [value,name] of items){
+        const node=x("button",row,name);
+        node.dataset.pref=key;
+        node.dataset.value=value;
+        node.addEventListener("command",()=>{
+          if(key!=="theme")prefs.setIntPref("hop."+key,value);
+          else prefs.setStringPref("hop.theme",value);
+          refresh();
+        });
+      }
+    }
+    group("Время до выгрузки","minutes",[[0,"Выкл."],[5,"5 мин"],[20,"20 мин"],[60,"1 ч"]]);
+    group("Оформление","theme",[["auto","Система"],["light","Светлое"],["dark","Тёмное"]]);
+    group("Вкладок в памяти","cap",[[4,"4"],[8,"8"],[12,"12"],[0,"Без лим."]]);
+    const note=x("label",box,"Сверх лимита — после 60–90 с простоя");
+    note.id="hop-note";
+    note.style.fontSize="12px";
+    const defer=x("checkbox",box,"Загружать ссылки из группы по выбору");
+    defer.id="hop-defer";
+    const retain=x("checkbox",box,"Держать вкладки загруженными");
+    retain.id="hop-keep";
+    retain.addEventListener("command",()=>{
+      prefs.setBoolPref("hop.keepLoaded",retain.checked);
+      refresh();
+    });
+    defer.style.marginTop="10px";
+    defer.addEventListener("command",()=>prefs.setBoolPref("hop.deferBatch",defer.checked));
+    panel.addEventListener("popupshown",()=>{
+      defer.checked=prefs.getBoolPref("hop.deferBatch",true);
+      refresh();
+    });
+  }
+  button.addEventListener("command",()=>{
+    if(!panel)createPanel();
+    refresh();
+    panel.openPopup(button,"after_start");
+  });
+});
