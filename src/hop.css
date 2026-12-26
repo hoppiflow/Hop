@@ -52,3 +52,140 @@
  :root[hop-theme] {--hop-base:Canvas;--hop-card:Canvas;--hop-ink:CanvasText;--hop-muted:CanvasText;--hop-line:CanvasText}
  #hop-body button[aria-pressed="true"] {outline:2px solid Highlight}
 }
+/* Hop 0.8 — desktop chrome */
+@media not (forced-colors:active) {
+ :root[hop-theme] {
+  --hop-soft:color-mix(in srgb,var(--hop-ink) 7%,var(--hop-base));
+  --hop-line:color-mix(in srgb,var(--hop-ink) 15%,transparent);
+  --hop-shadow:0 12px 36px #10111421,0 1px 5px #1011140c;
+  --tab-min-height:34px!important; --tab-border-radius:11px!important;
+  --toolbarbutton-hover-background:var(--hop-soft)!important;
+  --toolbarbutton-active-background:var(--hop-line)!important;
+  --lwt-accent-color:var(--hop-base)!important;--lwt-text-color:var(--hop-ink)!important;
+  --toolbar-field-focus-background-color:var(--hop-card)!important;
+  --toolbar-field-focus-color:var(--hop-ink)!important;
+  --toolbar-field-focus-border-color:var(--hop-muted)!important;
+  --urlbarView-highlight-background:var(--hop-soft)!important;
+  --urlbarView-highlight-color:var(--hop-ink)!important;
+  --urlbarView-url-color:var(--hop-muted)!important;
+  --sidebar-background-color:var(--hop-base)!important;
+  --sidebar-text-color:var(--hop-ink)!important;
+  --sidebar-border-color:var(--hop-line)!important;
+  --arrowpanel-background:var(--hop-card)!important;--arrowpanel-color:var(--hop-ink)!important;
+  --arrowpanel-border-color:var(--hop-line)!important;
+  --arrowpanel-border-radius:18px!important;--arrowpanel-menuitem-border-radius:10px!important;
+  --arrowpanel-menuitem-padding:8px 12px!important;
+  --panel-separator-color:var(--hop-line)!important;
+  --focus-outline-color:var(--hop-muted)!important;
+  --color-accent-primary:var(--hop-ink)!important;
+  --color-accent-primary-hover:var(--hop-muted)!important;
+  --color-accent-primary-active:var(--hop-ink)!important;
+  --color-accent-primary-foreground:var(--hop-card)!important;
+  --link-color:var(--hop-ink)!important;--link-color-hover:var(--hop-muted)!important;
+  --button-background-color-primary:var(--hop-ink)!important;
+  --button-text-color-primary:var(--hop-card)!important;
+  accent-color:var(--hop-ink);
+ }
+ :root[hop-theme] :is(#navigator-toolbox,#sidebar-main,#sidebar-box,#sidebar-header,#sidebar-tools-and-extensions,#vertical-tabs,#vertical-tabs-newtab-button,#tabbrowser-arrowscrollbox) {
+  background:var(--hop-base)!important;color:var(--hop-ink)!important;box-shadow:none!important;
+ }
+ :root[hop-theme] #navigator-toolbox {background-image:none!important;border:0!important}
+ :root[hop-theme] #nav-bar {margin:0 9px 7px!important;padding:4px 6px!important;background:var(--hop-card)!important;border:1px solid var(--hop-line)!important;border-radius:16px!important}
+ :root[hop-theme][hop-vertical] #nav-bar {margin-top:7px!important}
+ :root[hop-theme] #TabsToolbar {padding:5px 6px 3px!important}
+ :root[hop-theme] .tabbrowser-tab .tab-background {border-radius:11px!important;box-shadow:none!important;outline:0!important;margin-block:2px!important}
+ :root[hop-theme] .tabbrowser-tab:hover .tab-background:not([selected]) {background:var(--hop-soft)!important}
+ :root[hop-theme] .tabbrowser-tab .tab-background[selected] {background:var(--hop-ink)!important}
+ :root[hop-theme] .tabbrowser-tab[selected] .tab-content {color:var(--hop-card)!important;font-weight:600}
+ :root[hop-theme] .tabbrowser-tab:not([selected]) .tab-content {color:var(--hop-ink)!important}
+ :root[hop-theme] .tab-close-button {border-radius:50%!important}
+ :root[hop-theme] #urlbar:not([open]) #urlbar-background {background:var(--hop-base)!important;border:1px solid transparent!important;box-shadow:none!important;border-radius:11px!important}
+ :root[hop-theme] #urlbar[focused] #urlbar-background {outline:1px solid var(--hop-muted)!important;outline-offset:0!important}
+ :root[hop-theme] #urlbar[open] #urlbar-background {background:var(--hop-card)!important;border-radius:17px!important;box-shadow:var(--hop-shadow)!important}
+ :root[hop-theme] #urlbar-input {font:500 13px "Segoe UI",sans-serif!important;letter-spacing:.08px}
+ :root[hop-theme] .urlbarView-row-inner {border-radius:11px!important;padding-block:8px!important}
+ :root[hop-theme] :is(.urlbarView-url,.urlbarView-action,#urlbar-search-mode-indicator,#star-button[starred],#downloads-indicator-anchor,#reload-button,#PanelUI-menu-button) {color:var(--hop-ink)!important}
+ :root[hop-theme] :is(#star-button[starred],#tabs-newtab-button,#new-tab-button,#PanelUI-menu-button) {fill:currentColor!important}
+ :root[hop-theme] :is(panel,menupopup) {
+  --panel-background:var(--hop-card)!important;--panel-color:var(--hop-ink)!important;
+  --panel-border-color:var(--hop-line)!important;--panel-border-radius:16px!important;
+  --panel-shadow:var(--hop-shadow)!important;--panel-item-hover-bgcolor:var(--hop-soft)!important;
+  --panel-item-active-bgcolor:var(--hop-line)!important;
+ }
+ :root[hop-theme] :is(menupopup menuitem,menupopup menu,.subviewbutton,.panel-subview-body toolbarbutton) {border-radius:9px!important}
+ :root[hop-theme] :is(menupopup menuitem,menupopup menu):not([disabled])[_moz-menuactive] {background:var(--hop-soft)!important;color:var(--hop-ink)!important}
+ :root[hop-theme] :is(#private-browsing-indicator-with-label,.private-browsing-indicator-with-label,.private-browsing-indicator) {background:var(--hop-ink)!important;color:var(--hop-card)!important;border-radius:11px!important}
+ :root[hop-theme] :is(.private-browsing-indicator-icon,#private-browsing-indicator-with-label image) {list-style-image:url("chrome://branding/content/hop-private.png")!important;width:24px!important;height:24px!important}
+ :root[hop-theme] #hop-control {padding:0 11px 0 4px;gap:6px;border-radius:12px}
+ #hop-control:hover {background:var(--hop-soft)}
+ #hop-control .toolbarbutton-text {font-size:17px!important;letter-spacing:-.7px}
+ #hop-body {padding:18px;width:362px}
+ #hop-summary {align-items:center;margin-bottom:5px}
+ #hop-body #hop-eyebrow {font-weight:650;font-size:10px;letter-spacing:1.6px}
+ #hop-body #hop-status {font-size:22px;letter-spacing:-.7px}
+ #hop-sleeper {list-style-image:url("chrome://branding/content/hop-sleep.png");width:76px;height:76px}
+ #hop-body #hop-track {height:5px;margin-bottom:11px;border-radius:10px}
+ #hop-body #hop-sleep {border-radius:11px;padding-block:10px}
+ #hop-body .hop-caption {font-weight:600;color:var(--hop-ink);margin:14px 3px 6px}
+ #hop-body .hop-segments {border-radius:11px;padding:2px;background:var(--hop-base)}
+ #hop-body .hop-segments button {border-radius:9px}
+ #hop-body .hop-segments button[aria-pressed=true] {background:var(--hop-ink);color:var(--hop-card);box-shadow:none}
+ #hop-body #hop-settings {flex:none;margin-top:8px;padding:9px;background:var(--hop-base);font-weight:600}
+ #hop-body checkbox {margin:5px 1px!important}
+ #hop-body checkbox .checkbox-check {accent-color:var(--hop-ink)!important}
+ #hop-body {max-height:calc(100vh - 135px);overflow:auto}
+ #downloadsPanel-mainView .panel-header::before,#PanelUI-history .panel-header::before,#PanelUI-bookmarks .panel-header::before {
+  content:"";width:42px;height:42px;background:center/contain no-repeat;margin-inline:6px;
+ }
+ #downloadsPanel-mainView .panel-header::before {background-image:url("chrome://branding/content/hop-download.png")}
+ #PanelUI-history .panel-header::before {background-image:url("chrome://branding/content/hop-history.png")}
+ #PanelUI-bookmarks .panel-header::before {background-image:url("chrome://branding/content/hop-bookmarks.png")}
+}
+@media (prefers-reduced-motion:no-preference) {
+ .tab-background,.urlbarView-row-inner,#hop-body button {transition:background-color .13s ease,color .13s ease!important}
+}
+
+@media not (forced-colors:active) {
+ :root[hop-theme] #nav-bar toolbarbutton:not([disabled]):not([attention]):not([open]):not([checked]) {color:var(--hop-ink)!important}
+ :root[hop-theme] :is(#back-button,#forward-button,#reload-button,#sidebar-button,#PanelUI-menu-button) .toolbarbutton-icon {fill:currentColor!important;-moz-context-properties:fill,stroke!important;stroke:currentColor!important}
+ #emptyDownloads::before,#PanelUI-history .panel-subview-body::before,#PanelUI-bookmarks .panel-subview-body::before {
+   content:"";display:block;width:60px;height:60px;flex-shrink:0;margin:6px auto 10px;background:center/contain no-repeat;
+ }
+ #emptyDownloads::before {background-image:url("chrome://branding/content/hop-download.png")}
+ #PanelUI-history .panel-subview-body::before {background-image:url("chrome://branding/content/hop-history.png")}
+ #PanelUI-bookmarks .panel-subview-body::before {background-image:url("chrome://branding/content/hop-bookmarks.png")}
+ #PanelUI-history .panel-header::before,#PanelUI-bookmarks .panel-header::before,#downloadsPanel-mainView .panel-header::before {content:none}
+ :root[hop-theme] .private-browsing-indicator-button {list-style-image:url("chrome://branding/content/hop-private.png")!important;background:var(--hop-card)!important;color:var(--hop-ink)!important}
+ :root[hop-theme] #nav-bar #PanelUI-menu-button .toolbarbutton-icon {background-color:var(--hop-base)!important;border-radius:12px!important}
+ :root[hop-theme] #urlbar:not([open]) #urlbar-input {text-align:start!important;padding-inline-start:6px!important}
+ :root[hop-theme] #urlbar:not([focused]):not([open]) #urlbar-input:placeholder-shown {text-align:center!important}
+ :root[hop-theme] #nav-bar #back-button .toolbarbutton-icon {border-radius:11px 3px 3px 11px!important}
+ :root[hop-theme] #nav-bar #forward-button .toolbarbutton-icon {border-radius:3px 11px 11px 3px!important}
+ :root[hop-theme] #nav-bar :is(#back-button,#forward-button):not(:hover) .toolbarbutton-icon {background-color:var(--hop-base)!important}
+ :root[hop-theme] #TabsToolbar .tabbrowser-tab:not([selected]):not(:hover):not([pinned]) .tab-close-button:not(:focus-visible) {opacity:0}
+ :root[hop-theme] #back-button {list-style-image:url("chrome://branding/content/hop-back-button.svg")!important}
+ :root[hop-theme] #forward-button {list-style-image:url("chrome://branding/content/hop-forward-button.svg")!important}
+ :root[hop-theme] #sidebar-button {list-style-image:url("chrome://branding/content/hop-sidebar-button.svg")!important}
+ :root[hop-theme] #reload-button {list-style-image:url("chrome://branding/content/hop-reload-button.svg")!important}
+ :root[hop-theme] #PanelUI-menu-button {list-style-image:url("chrome://branding/content/hop-PanelUI-menu-button.svg")!important}
+ :root[hop-theme] #tabs-newtab-button {list-style-image:url("chrome://branding/content/hop-tabs-newtab-button.svg")!important}
+ :root[hop-theme] #new-tab-button {list-style-image:url("chrome://branding/content/hop-new-tab-button.svg")!important}
+}
+
+:root[hop-theme] .tab-icon-image[src*="privatebrowsing/favicon.svg"],
+:root[hop-theme] .tabbrowser-tab[image*="privatebrowsing/favicon.svg"] .tab-icon-image {filter:grayscale(1)!important}
+:root[hop-theme] .private-browsing-indicator-with-label {border:1px solid var(--hop-line)!important}
+:root[hop-theme] :is(#back-button,#forward-button,#reload-button,#sidebar-button,#PanelUI-menu-button,#tabs-newtab-button,#new-tab-button) {fill:currentColor!important;-moz-context-properties:fill!important}
+@media not (forced-colors:active) {
+ :root[hop-theme] :is(#nav-bar,#TabsToolbar,#PersonalToolbar) {
+   --toolbarbutton-icon-fill:var(--hop-ink)!important;
+   --toolbarbutton-icon-fill-attention:var(--hop-ink)!important;
+   --toolbarbutton-icon-fill-opacity:1!important;
+ }
+ :root[hop-theme] :is(#unified-extensions-button,#fxa-toolbar-menu-button,#alltabs-button,#sidebar-button,#reload-button,#back-button,#forward-button,#PanelUI-menu-button,#tabs-newtab-button,#new-tab-button):not([attention]) .toolbarbutton-icon {
+  fill:var(--hop-ink)!important;color:var(--hop-ink)!important;
+ }
+ :root[hop-theme] #identity-box.chromeUI :is(#identity-icon-box,#identity-icon-label) {color:var(--hop-ink)!important}
+ :root[hop-theme] #identity-box.chromeUI #identity-icon-box {background-color:var(--hop-soft)!important}
+ :root[hop-theme] :is(#unified-extensions-button,#fxa-toolbar-menu-button,#alltabs-button):not([attention]) .toolbarbutton-icon {filter:grayscale(1)}
+}

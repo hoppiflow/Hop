@@ -11,3 +11,16 @@
 #hop-start span {display:flex;align-items:center;gap:8px}
 #hop-start kbd {font:600 12px "Segoe UI",sans-serif;padding:5px 9px;border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:8px}
 @media (prefers-contrast) {#hop-start {background:Canvas;color:CanvasText}}
+#hop-start main {max-width:680px}
+#hop-start header {flex-direction:column;gap:6px}
+#hop-start img {width:140px;height:140px;object-fit:contain}
+#hop-start h1 {font-size:48px;letter-spacing:-2.7px}
+#hop-start section {gap:10px;margin-top:32px}
+#hop-start span {background:light-dark(#f3f4f3,#303134);padding:10px 14px;border-radius:14px;font-size:13px}
+#hop-start kbd {font:600 11px "Segoe UI",sans-serif;border-radius:6px}
+@media(max-height:400px){#hop-start header{flex-direction:row}#hop-start img{width:72px;height:72px}}
+@media not (forced-colors:active) {
+ #aboutDialogContainer {background:light-dark(#e4e5e5,#1e1f23)!important;color:light-dark(#26272b,#e7e8e9)!important;color-scheme:light dark}
+ #aboutDialogContainer #bottomBox {background:light-dark(#f3f4f3,#303134)!important}
+ #aboutDialogContainer #leftBox {background:url("chrome://branding/content/hop-wave.png") center/contain no-repeat!important}
+}

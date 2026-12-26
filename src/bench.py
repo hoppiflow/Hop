@@ -41,13 +41,15 @@ with socket.socket() as sock:
 smoke='--ui' in sys.argv
 (profile/'user.js').write_text(f'user_pref("marionette.port",{port});\nuser_pref("browser.shell.checkDefaultBrowser",false);\nuser_pref("browser.aboutwelcome.enabled",false);\n')
 import os
+if '--private-ui' in sys.argv:
+ with (profile/'user.js').open('a') as f:f.write('user_pref("browser.privatebrowsing.autostart",true);\n')
 if '--loaded' in sys.argv:
  with (profile/'user.js').open('a') as f:f.write('user_pref("hop.keepLoaded",true);\nuser_pref("remote.prefs.recommended",false);\n')
 if '--single' in sys.argv:
  with (profile/'user.js').open('a') as f:f.write('user_pref("dom.ipc.processCount.webIsolated",1);\n')
 if smoke:
  with (profile/'user.js').open('a') as f:f.write('user_pref("remote.prefs.recommended",false);\n')
-proc=subprocess.Popen([exe,'-no-remote','-profile',profile,*([] if smoke else ['-headless']),'-marionette','-remote-allow-system-access','about:blank'],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS="1"),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+proc=subprocess.Popen([exe,*(['-private'] if '--private-ui' in sys.argv else []),'-no-remote','-profile',profile,*([] if smoke else ['-headless']),'-marionette','-remote-allow-system-access','about:blank'],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS="1"),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 def run():
  for _ in range(120):
   try: s=socket.create_connection(('127.0.0.1',port),.5);break
@@ -110,6 +112,33 @@ def run():
    time.sleep(1)
    print(js("""const p=document.getElementById('hop-panel');let buttons=p.querySelectorAll('button');buttons[7].doCommand();
    return [p.state,p.getBoundingClientRect().height,document.documentElement.getAttribute('hop-theme'),Array.from(buttons,b=>[b.label,b.clientWidth,b.scrollWidth])]"""))
+   if "--look" in sys.argv:
+    import base64
+    def screenshot(dest):
+     try:
+      shot=call("WebDriver:TakeScreenshot",full=False)
+      (P("work")/(dest+".png")).write_bytes(base64.b64decode(shot["value"]))
+     except Exception as e: print("screenshot",str(e)[:100])
+    print("memory",js("""const p=document.querySelector('#hop-body'),s=document.querySelector('#hop-sleeper');
+     return [p.clientWidth,p.scrollWidth,p.clientHeight,p.scrollHeight,window.getComputedStyle(s).listStyleImage]"""))
+    js("document.getElementById('hop-panel').hidePopup()")
+    if '--light-ui' in sys.argv: js('Services.prefs.setStringPref("hop.theme","light")')
+    targets=['about:privatebrowsing'] if '--private-ui' in sys.argv else ['about:newtab','about:preferences','about:downloads','about:addons','about:privatebrowsing']
+    if "--settings-only" in sys.argv:targets=['about:preferences','about:downloads']
+    for target in targets:
+     js("b.selectedTab=b.addTrustedTab("+json.dumps(target)+")")
+     time.sleep(18 if target in ('about:preferences','about:privatebrowsing') else 4)
+     screenshot('ui-'+target[6:]+('-private' if '--private-ui' in sys.argv else ''))
+     call("Marionette:SetContext",value="content")
+     handles=call("WebDriver:GetWindowHandles")
+     call("WebDriver:SwitchToWindow",handle=handles[-1])
+     info=call("WebDriver:ExecuteScript",script="""const root=document.documentElement,cs=window.getComputedStyle(root);
+      const el=document.querySelector('#search-container,#about-private-browsing-logo,#downloadsListEmptyDescription,#downloadsEmptyDescription');
+      return [document.documentURI,cs.colorScheme,cs.getPropertyValue('--hop-paper'),cs.backgroundColor,window.getComputedStyle(document.body||root).backgroundColor,el?.id,
+        el?window.getComputedStyle(el,el.id.includes('logo')?null:'::before').backgroundImage:null,document.querySelector('#hop-start img')?.naturalWidth,document.readyState,document.body?.innerText?.slice(0,55),document.querySelector('moz-page-nav')?.id]""",args=[],newSandbox=True)["value"]
+     print("page",info)
+     call("Marionette:SetContext",value="chrome")
+    return
    if '--tabs' in sys.argv:
     js("document.getElementById('hop-left').click()")
     time.sleep(2)
@@ -165,7 +194,7 @@ def run():
       document.querySelector('img')?.naturalWidth,window.getComputedStyle(document.body).display,document.body.innerText.slice(0,100)]""",args=[],newSandbox=True)["value"]
     print("start",panel)
     assert state[1]>40 and state[2]>20 and state[4]=="open"
-    assert panel[1]=='hop-start' and panel[2]>0 and panel[3]=='grid'
+    assert panel[1]=='hop-start' and panel[2]>=128 and panel[3]=='grid'
     return
    if '--keep' in sys.argv:
     state=js("""const toggle=document.getElementById("hop-keep");toggle.click();

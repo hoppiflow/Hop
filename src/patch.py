@@ -38,6 +38,12 @@ def apply(tree:Path,src:Path,js:str):
             after=after.replace(a,b)
         changes[path]=after
         patch.extend(difflib.unified_diff(before.splitlines(True),after.splitlines(True),'a/'+rel,'b/'+rel))
+    change("branding/unofficial/locales/en-US/brand.properties",*((key+"=Nightly",key+"=Hop") for key in ["brandShorterName","brandShortName","brandFullName"]))
+    entry="  content/branding/aboutDialog.css"
+    icons="search private settings download bookmarks history sleep offline wave".split()
+    extra=["hop-pages.css"]+["hop-"+name+".png" for name in icons]
+    extra+=sorted(p.name for p in (src/"icons").glob("hop-*.svg"))
+    change("branding/unofficial/content/jar.mn",(entry,entry+"".join("\n  content/branding/"+f for f in extra)))
     change("base/content/blanktab.html",
         ("style-src chrome:;", "style-src chrome:; img-src chrome://branding;"),
         ("  </head>",'    <link rel="stylesheet" href="chrome://branding/content/aboutDialog.css" />\n  </head>'),

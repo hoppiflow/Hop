@@ -46,3 +46,40 @@ $data=[Convert]::ToBase64String($assets[256])
 foreach($name in 'about-wordmark','firefox-wordmark'){
  '<svg xmlns="http://www.w3.org/2000/svg" width="152" height="68" viewBox="0 0 152 68"><style>text{fill:#242528}@media(prefers-color-scheme:dark){text{fill:#e2e3e3}}</style><text x="3" y="51" font-family="Segoe UI,sans-serif" font-weight="700" font-size="62">Hop</text></svg>' | Set-Content "$brand\content\$name.svg" -Encoding ascii
 }
+
+# Export each cell independently so Gecko decodes only the visible pose.
+$sheet=[Drawing.Bitmap]::new((Resolve-Path "$PSScriptRoot\..\assets\poses.png").Path)
+$xs=0,419,805,1254
+$ys=0,424,835,1254
+$names='search','private','settings','download','bookmarks','history','sleep','offline','wave'
+for($i=0;$i -lt 9;$i++){
+  $c=$i%3; $r=[math]::Floor($i/3)
+  $rect=[Drawing.Rectangle]::new($xs[$c],$ys[$r],($xs[$c+1]-$xs[$c]),($ys[$r+1]-$ys[$r]))
+  $original=$sheet.Clone($rect,[Drawing.Imaging.PixelFormat]::Format32bppArgb)
+  $png=New-HopMark 256
+  [IO.File]::WriteAllBytes("$brand\content\hop-$($names[$i]).png",$png)
+  if($i -in 1,8){
+    $variant=if($i -eq 1){'about-logo-private'}else{'about-logo'}
+    [IO.File]::WriteAllBytes("$brand\content\$variant.png",(New-HopMark 128))
+    [IO.File]::WriteAllBytes("$brand\content\$variant@2x.png",$png)
+  }
+  $original.Dispose()
+}
+$sheet.Dispose()
+Copy-Item "$PSScriptRoot\pages.css" "$brand\content\hop-pages.css" -Force
+Copy-Item "$PSScriptRoot\icons\hop-*.svg" "$brand\content" -Force
+$sheet=[Drawing.Bitmap]::new((Resolve-Path "$PSScriptRoot\..\assets\actions.png").Path)
+$dir=Join-Path $PSScriptRoot '..\work\poses'
+New-Item $dir -ItemType Directory -Force | Out-Null
+$names='heart','party','lock','laptop','paint','sync','plant','sad','check'
+for($i=0;$i -lt 9;$i++){
+  $x=[int]($sheet.Width/3)
+  $y=[int]($sheet.Height/3)
+  $rect=[Drawing.Rectangle]::new((($i%3)*$x),([math]::Floor($i/3)*$y),$x,$y)
+  $original=$sheet.Clone($rect,[Drawing.Imaging.PixelFormat]::Format32bppArgb)
+  [IO.File]::WriteAllBytes("$dir\$($names[$i]).png",(New-HopMark 192))
+  $original.Dispose()
+}
+$sheet.Dispose()
+python "$PSScriptRoot\mascots.py" "$Tree"
+if($LASTEXITCODE){throw "Mascot export failed"}

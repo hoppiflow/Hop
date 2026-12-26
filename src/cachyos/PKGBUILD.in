@@ -1,5 +1,5 @@
 pkgname=hop-browser
-pkgver=0.7.0
+pkgver=0.8.0
 pkgrel=1
 pkgdesc="Hop desktop browser on Mozilla Gecko"
 arch=('x86_64')
@@ -16,6 +16,7 @@ sha512sums=(@HASHES@)
 prepare() {
   cd "$srcdir/firefox-$_gecko"
   patch -Np1 --fuzz=0 < "$srcdir/Hop.patch"
+  cp -r "$srcdir/artwork/." .
   cp -r "$srcdir/branding/." browser/branding/unofficial/
   cat > .mozconfig <<'CONFIG'
 mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-hop

@@ -16,7 +16,7 @@ delayedStartupPromise.then(() => {
   };
   const button=x("toolbarbutton",null,"Hop");
   button.id="hop-control";
-  button.setAttribute("tooltiptext","Память и оформление");
+  button.setAttribute("tooltiptext","Настройки Hop");
   button.setAttribute("aria-haspopup","true");
   function place(){
     const tabs=document.getElementById("TabsToolbar-customization-target");
@@ -32,7 +32,19 @@ delayedStartupPromise.then(() => {
   const minutes=()=>keep()?0:prefs.getIntPref("hop.minutes",20);
   const cap=()=>Math.max(0,prefs.getIntPref("hop.cap",4));
   const theme=()=>prefs.getStringPref("hop.theme","auto");
-  const syncTheme=()=>document.documentElement.setAttribute("hop-theme",theme());
+  const styles=Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService);
+  const pages=Services.io.newURI("chrome://branding/content/hop-pages.css");
+  if(!styles.sheetRegistered(pages,styles.USER_SHEET))styles.loadAndRegisterSheet(pages,styles.USER_SHEET);
+  const syncTheme=()=>{
+    document.documentElement.setAttribute("hop-theme",theme());
+    for(const mode of ["light","dark"]){
+      const rules='@-moz-document url-prefix("about:preferences"),url-prefix("about:privatebrowsing"),url-prefix("about:newtab"),url-prefix("about:addons"),url-prefix("about:downloads"),url-prefix("about:logins"),url-prefix("about:protections"),url-prefix("chrome://browser/"){ :root {color-scheme:'+mode+' !important} }';
+      const sheet=Services.io.newURI("data:text/css;charset=utf-8,"+encodeURIComponent(rules));
+      const active=styles.sheetRegistered(sheet,styles.USER_SHEET);
+      if(mode===theme()&&!active)styles.loadAndRegisterSheet(sheet,styles.USER_SHEET);
+      if(mode!==theme()&&active)styles.unregisterSheet(sheet,styles.USER_SHEET);
+    }
+  };
   syncTheme();
   const live=()=>Array.from(gBrowser.tabs).filter(t=>!t.hasAttribute("pending")&&!t.closing);
   function refresh(){
@@ -167,9 +179,14 @@ return retasmFunc;})();
     const box=x("vbox",panel);
     box.id="hop-body";
     const head=x("hbox",box);
-    status=x("label",head);
+    head.id="hop-summary";
+    const summary=x("vbox",head);
+    summary.setAttribute("flex","1");
+    x("label",summary,"ПАМЯТЬ").id="hop-eyebrow";
+    status=x("label",summary);
+    x("image",head).id="hop-sleeper";
     status.id="hop-status";
-    detail=x("label",box);
+    detail=x("label",summary);
     const track=x("hbox",box);
     track.id="hop-track";
     meter=x("spacer",track);
@@ -224,6 +241,9 @@ return retasmFunc;})();
     });
     defer.style.marginTop="10px";
     defer.addEventListener("command",()=>prefs.setBoolPref("hop.deferBatch",defer.checked));
+    const settings=x("button",box,"Все настройки Hop");
+    settings.id="hop-settings";
+    settings.addEventListener("command",()=>{panel.hidePopup();window.openPreferences();});
     panel.addEventListener("popupshown",()=>{
       defer.checked=prefs.getBoolPref("hop.deferBatch",true);
       refresh();

@@ -1,0 +1,108 @@
+/* Privileged documents only. Never apply Hop chrome to website content. */
+@-moz-document url-prefix("about:preferences"),url-prefix("about:addons"),url-prefix("about:privatebrowsing"),url-prefix("about:downloads"),url-prefix("about:logins"),url-prefix("about:protections"),url-prefix("about:sessionrestore"),url-prefix("about:processes"),url-prefix("about:profiles"),url-prefix("about:support"),url-prefix("about:welcome"),url-prefix("about:firefoxview"),url-prefix("about:newtab"),url-prefix("chrome://browser/content/places/"),url-prefix("chrome://browser/content/preferences/"),url-prefix("chrome://browser/content/aboutDialog"),url-prefix("chrome://browser/content/sidebar/"),url-prefix("chrome://browser/content/downloads/"),url-prefix("chrome://mozapps/content/extensions/"),url-prefix("chrome://global/content/commonDialog") {
+ @media not (forced-colors:active) {
+  :root {
+   --hop-paper:light-dark(#e4e5e5,#1e1f23)!important;
+   --hop-surface:light-dark(#f2f3f2,#2d2e33)!important;
+   --hop-text:light-dark(#26272b,#e7e8e9)!important;
+   --hop-dim:light-dark(#53565c,#b8bac0)!important;
+   --hop-hair:color-mix(in srgb,var(--hop-text) 14%,transparent)!important;
+   --hop-wash:color-mix(in srgb,var(--hop-text) 8%,var(--hop-paper))!important;
+   --background-color-canvas:var(--hop-paper)!important;
+   --background-color-box:var(--hop-surface)!important;
+   --background-color-box-info:var(--hop-surface)!important;
+   --background-color-box-hover:var(--hop-wash)!important;
+   --background-color-box-active:var(--hop-hair)!important;
+   --background-color-box-frosted:var(--hop-surface)!important;
+   --background-color-page:var(--hop-paper)!important;
+   --in-content-page-background:var(--hop-paper)!important;
+   --in-content-page-color:var(--hop-text)!important;
+   --in-content-box-background:var(--hop-surface)!important;
+   --text-color:var(--hop-text)!important;--text-color-deemphasized:var(--hop-dim)!important;
+   --text-color-link:var(--hop-text)!important;
+   --link-color:var(--hop-text)!important;--link-color-hover:var(--hop-dim)!important;--link-color-active:var(--hop-text)!important;--link-color-visited:var(--hop-dim)!important;
+   --color-accent-primary:var(--hop-text)!important;
+   --color-accent-primary-hover:var(--hop-dim)!important;
+   --color-accent-primary-active:var(--hop-text)!important;
+   --color-accent-primary-foreground:var(--hop-paper)!important;
+   --focus-outline-color:var(--hop-dim)!important;
+   --border-color:var(--hop-hair)!important;--border-color-interactive:var(--hop-dim)!important;
+   --border-color-card:var(--hop-hair)!important;
+   --border-radius-medium:10px!important;--border-radius-large:14px!important;
+   --border-radius-xlarge:18px!important;--border-radius-small:7px!important;
+   --button-background-color:var(--hop-wash)!important;
+   --button-background-color-hover:var(--hop-hair)!important;
+   --button-background-color-primary:var(--hop-text)!important;
+   --button-background-color-primary-hover:var(--hop-dim)!important;
+   --button-text-color-primary:var(--hop-paper)!important;
+   --button-text-color:var(--hop-text)!important;
+   --button-border-radius:11px!important;
+   --input-text-background-color:var(--hop-surface)!important;
+   --input-border-color:var(--hop-hair)!important;
+   --input-text-color:var(--hop-text)!important;
+   --box-shadow-card:0 1px 3px #1011140a!important;
+   --sidebar-background-color:var(--hop-paper)!important;
+   --sidebar-text-color:var(--hop-text)!important;
+   accent-color:var(--hop-text)!important;
+   background-color:var(--hop-paper)!important;color:var(--hop-text)!important;
+   font-family:"Segoe UI",system-ui,sans-serif!important;
+  }
+  body {background-color:var(--hop-paper)!important;color:var(--hop-text)!important}
+  :is(h1,h2,.page-title,.category-name) {letter-spacing:-.025em!important}
+  :is(.card,addon-card > .addon,moz-card,.info-box) {border-radius:16px!important;border-color:var(--hop-hair)!important}
+  :is(input[type=search],input[type=text],search-textbox,menulist) {border-radius:11px!important}
+  :is(.category,[role=tab])[selected=true] {background-color:var(--hop-wash)!important;color:var(--hop-text)!important;border-radius:12px!important}
+  ::selection {background-color:var(--hop-text)!important;color:var(--hop-surface)!important}
+ }
+}
+@-moz-document url-prefix("about:privatebrowsing") {
+ @media not (forced-colors:active) {
+  html.private,html.private body {background:var(--hop-paper)!important;color:var(--hop-text)!important}
+  .logo-and-wordmark {display:flex!important;align-items:center!important;justify-content:center!important;gap:14px!important}
+  #about-private-browsing-logo {display:block!important;background:url("chrome://branding/content/hop-private.png") center/contain no-repeat!important;width:108px!important;height:108px!important}
+  #about-private-browsing-mask-intro {display:none!important}
+  .wordmark {background:none!important;display:flex!important;align-items:center!important;width:auto!important;height:auto!important;margin:0!important}
+  .wordmark::before {content:"Hop";font:680 48px/1.1 "Segoe UI",sans-serif;letter-spacing:-2.5px}
+  .wordmark::after {content:"Приватно";font:600 12px "Segoe UI",sans-serif;margin-inline-start:13px;border:1px solid var(--hop-hair);padding:7px 12px;border-radius:18px}
+  .info-border,.info,.search-banner,.banner-body,.promo.top {background:var(--hop-surface)!important;border-color:var(--hop-hair)!important;color:var(--hop-text)!important;border-radius:18px!important;box-shadow:none!important}
+  .info-border {padding:1px!important}
+  :is(.logo-and-wordmark,.container,.info) :is(p,h1,h2,a) {color:var(--hop-text)!important}
+  content-search-handoff-ui {
+   --content-search-handoff-ui-background-color:var(--hop-surface)!important;
+   --content-search-handoff-ui-color:var(--hop-text)!important;
+   --content-search-handoff-ui-caret-color:var(--hop-text)!important;
+   --content-search-handoff-ui-unfocused-border-color:var(--hop-hair)!important;
+   --content-search-handoff-ui-fakefocus-border-color:var(--hop-dim)!important;
+  }
+ }
+}
+@-moz-document url-prefix("about:preferences"),url-prefix("chrome://browser/content/preferences/") {
+ #search-container::before {content:"";display:block;width:60px;height:60px;flex:none;margin-inline-end:12px;background:url("chrome://branding/content/hop-settings.png") center/contain no-repeat}
+ #search-container {align-items:center!important}
+ #categories {padding:12px!important;border-radius:18px!important;background:var(--hop-surface)!important}
+}
+@-moz-document url-prefix("about:downloads"),url-prefix("chrome://browser/content/places/") {
+ #downloadsEmptyDescription::before,#downloadsListEmptyDescription::before,#bookmarksPanel::before,#history-panel::before {
+  content:"";display:block;width:82px;height:82px;flex:none;margin:12px auto;background:url("chrome://branding/content/hop-download.png") center/contain no-repeat;
+ }
+ #bookmarksPanel::before {background-image:url("chrome://branding/content/hop-bookmarks.png");width:54px;height:54px}
+ #history-panel::before {background-image:url("chrome://branding/content/hop-history.png");width:54px;height:54px}
+}
+@-moz-document url-prefix("about:neterror?e=dnsNotFound"),url-prefix("about:neterror?e=connectionFailure"),url-prefix("about:neterror?e=netOffline"),url-prefix("about:neterror?e=netTimeout") {
+ @media not (forced-colors:active) {
+  body {background:light-dark(#e4e5e5,#1e1f23)!important;color:light-dark(#26272b,#e7e8e9)!important}
+  #errorPageContainer,.container {background-image:none!important}
+  #text-container::before {content:"";display:block;width:116px;height:116px;margin-bottom:20px;background:url("chrome://branding/content/hop-offline.png") center/contain no-repeat}
+ }
+}
+@-moz-document url-prefix("about:preferences"),url-prefix("about:addons") {
+ @media not (forced-colors:active) {
+  #categories {padding:8px!important}
+  #search-container {display:flex!important;flex-direction:row!important;gap:12px!important}
+  #search-container::before {width:52px!important;height:52px!important;margin-inline-end:0!important}
+  #search-container > :is(search-textbox,moz-input-search,#searchInput) {flex:1}
+ }
+}
+@-moz-document url-prefix("about:downloads") {
+ #downloadsListEmptyDescription {min-height:160px!important;padding-top:36px!important;white-space:normal!important;text-align:center!important}
+}
