@@ -16,8 +16,13 @@ function hop_install
     set -l repo hoppiflow/Hop
     test (id -u) != 0; or hop_fail 'Запускай без sudo.'
     test (uname -m) = x86_64; or hop_fail 'Нужна система x86_64.'
-    for bin in gh curl pacman vercmp sha256sum sudo flock
-        command -q $bin; or hop_fail "Нет $bin. Для GitHub CLI установи github-cli и выполни gh auth login."
+    for bin in pacman vercmp sha256sum sudo flock
+        command -q $bin; or hop_fail "Не найдена команда $bin."
+    end
+    set -l local_file
+    if test (count $argv) -gt 0
+        test (count $argv) -eq 1; and test -f "$argv[1]"; or hop_fail 'Укажи один файл hop-browser-*.pkg.tar.zst.'
+        set local_file (path resolve -- "$argv[1]")
     end
     set -l root "$HOME/.cache"
     if set -q XDG_CACHE_HOME; and string match -q '/*' -- "$XDG_CACHE_HOME"
@@ -30,16 +35,35 @@ function hop_install
     # Serialize writers to the partial file. The FD stays open for this block.
     begin
         flock -n 9; or hop_fail 'Установка уже выполняется.'
-        set -l query '[.[] | select(.draft==false and .prerelease==false and (.tag_name|startswith("linux-v"))) | .assets[] | select(.name|test("^hop-browser-[0-9]+[.][0-9]+[.][0-9]+-[0-9]+-x86_64[.]pkg[.]tar[.]zst$"))] | first | select(.!=null) | [.name,.id,.size,.digest] | @tsv'
-        set -l row (gh api --hostname github.com "repos/$repo/releases?per_page=100" --jq "$query")
-        or hop_fail 'Проверь gh auth login и доступ к репозиторию.'
-        test (count $row) -eq 1; or hop_fail 'Готовый Linux-пакет ещё не опубликован. Сборка не запускалась.'
-        set -l fields (string split \t -- "$row")
-        test (count $fields) -eq 4; or hop_fail 'Неполные метаданные.'
-        set -l name $fields[1]
-        set -l id $fields[2]
-        set -l size $fields[3]
-        set -l digest (string replace -r '^sha256:' '' -- "$fields[4]")
+        set -l name
+        set -l digest
+        set -l id 1
+        set -l size 1
+        if set -q local_file[1]
+            set name (path basename -- "$local_file")
+            set -l sums (path dirname -- "$local_file")/SHA256SUMS
+            test -f "$sums"; or hop_fail 'Рядом с пакетом нужен SHA256SUMS из доверенного релиза Hop.'
+            set digest (awk -v file="$name" 'NF==2 && $2==file {print $1}' "$sums")
+            test (count $digest) -eq 1; or hop_fail 'Нет однозначной контрольной суммы для этого пакета.'
+        else
+            command -q gh; and command -q curl; or hop_fail 'Для онлайн-установки нужны github-cli и curl. Для локальной укажи путь к пакету.'
+            set -l query '[.[] | select(.draft==false and .prerelease==false and (.tag_name|startswith("linux-v"))) | .assets[] | select(.name|test("^hop-browser-[0-9]+[.][0-9]+[.][0-9]+-[0-9]+-x86_64[.]pkg[.]tar[.]zst$"))] | first | select(.!=null) | [.name,.id,.size,.digest] | @tsv'
+            set -l row (gh api --hostname github.com "repos/$repo/releases?per_page=100" --jq "$query")
+            or begin
+                set -l account (gh api --hostname github.com user --jq .login 2>/dev/null)
+                if test (count $account) -eq 1
+                    hop_fail "Аккаунт $account не смог получить релизы $repo. Проверь доступ к закрытому репозиторию и права чтения Contents. Для смены аккаунта — gh auth switch."
+                end
+                hop_fail 'Проверь сеть и вход через gh auth login --hostname github.com.'
+            end
+            test (count $row) -eq 1; or hop_fail 'Готовый Linux-пакет ещё не опубликован. Локальная сборка не требуется.'
+            set -l fields (string split \t -- "$row")
+            test (count $fields) -eq 4; or hop_fail 'Неполные метаданные.'
+            set name $fields[1]
+            set id $fields[2]
+            set size $fields[3]
+            set digest (string replace -r '^sha256:' '' -- "$fields[4]")
+        end
         set -l match (string match -r '^hop-browser-([0-9]+\.[0-9]+\.[0-9]+-[0-9]+)-x86_64\.pkg\.tar\.zst$' -- "$name")
         test (count $match) -eq 2; and string match -qr '^[1-9][0-9]*$' -- "$id"; and string match -qr '^[1-9][0-9]*$' -- "$size"; and string match -qr '^[0-9a-f]{64}$' -- "$digest"
         or hop_fail 'Некорректные данные релиза.'
@@ -50,7 +74,10 @@ function hop_install
             return 0
         end
         set -l file "$cache/$name"
-        if hop_verified "/var/cache/pacman/pkg/$name" "$digest"
+        if set -q local_file[1]
+            hop_verified "$local_file" "$digest"; or hop_fail 'Ошибка SHA-256 локального пакета.'
+            set file "$local_file"
+        else if hop_verified "/var/cache/pacman/pkg/$name" "$digest"
             set file "/var/cache/pacman/pkg/$name"
         else if not hop_verified "$file" "$digest"
             set -l part "$file.$digest.part"
@@ -75,4 +102,4 @@ function hop_install
         echo 'Готово. Запусти hop или выбери Hop в меню приложений.'
     end 9>install.lock
 end
-hop_install
+hop_install $argv

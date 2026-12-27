@@ -83,6 +83,10 @@ mkdir -p "$profile"
 touch "$profile/test-marker"
 pacman -R --noconfirm hop-browser
 test -f "$profile/test-marker"
-run
+mkdir -p "/tmp/local pkg"
+cp "$package" "/tmp/local pkg/"
+(cd "/tmp/local pkg" && sha256sum *.pkg.tar.zst >SHA256SUMS)
+rm /tmp/tools/gh
+runuser -u tester -- env PATH="$PATH" fish -N /repo/src/cachyos/install.fish "/tmp/local pkg/"*.pkg.tar.zst
 pacman -Q hop-browser
 echo 'CachyOS tests OK'
