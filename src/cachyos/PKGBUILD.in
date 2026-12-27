@@ -6,7 +6,7 @@ arch=('x86_64')
 url='https://github.com/hoppiflow/Hop'
 license=('MPL-2.0')
 depends=(gtk3 dbus dbus-glib libxt libx11 libxcomposite libxdamage libxfixes libxrandr libxcb libxrender libxss libxkbcommon alsa-lib nss nspr libpulse libvpx libnotify ffmpeg libglvnd fontconfig freetype2 libpipewire wayland 'mime-types')
-makedepends=(clang cbindgen git lld llvm nasm nodejs python python-pip python-setuptools rust unzip zip yasm perl wasi-compiler-rt wasi-libc wasi-libc++ wasi-libc++abi)
+makedepends=(sccache clang cbindgen git lld llvm nasm nodejs python python-pip python-setuptools rust unzip zip yasm perl wasi-compiler-rt wasi-libc wasi-libc++ wasi-libc++abi)
 options=('!debug' '!lto')
 _gecko=162.0.2
 source=("https://archive.mozilla.org/pub/firefox/releases/$_gecko/source/firefox-$_gecko.source.tar.xz"
@@ -30,6 +30,7 @@ ac_add_options --disable-profiling
 ac_add_options --disable-backgroundtasks
 ac_add_options --with-wasi-sysroot=/usr/share/wasi-sysroot
 ac_add_options --enable-linker=lld
+ac_add_options --with-ccache=sccache
 CONFIG
 }
 
@@ -41,7 +42,11 @@ build() {
   unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS RUSTFLAGS
   mkdir -p "$MOZBUILD_STATE_PATH"
   python mach build -j"${HOP_JOBS:-2}"
-  python mach package
+  # Skip the redundant distribution tarball.
+  make -C obj-hop/browser/installer stage-package
+  test -s obj-hop/dist/firefox/browser/omni.ja
+  test -s obj-hop/dist/firefox/libxul.so
+  sccache --show-stats
 }
 
 package() {

@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
+      metrics: ${{ steps.test.outputs.metrics }}
       sha: ${{ steps.source.outputs.sha }}
       checksum: ${{ steps.source.outputs.checksum }}
       name: ${{ steps.source.outputs.name }}
@@ -36,22 +37,22 @@ jobs:
             .conclusion=="success" and .path==".github/workflows/linux.yml" and .head_repository.full_name==$repo
             and ((.event=="workflow_dispatch" and .head_branch=="main") or (.event=="push" and (.head_branch|startswith("linux-v"))))' run.json
           echo "sha=$(jq -r .head_sha run.json)" >> "$GITHUB_OUTPUT"
+          docker pull cachyos/cachyos:latest &
+          pull=$!
           gh run download "$BUILD_ID" -n hop-linux -D dist
+          wait "$pull"
           cd dist
           file=$(echo *.pkg.tar.zst)
           [[ $file =~ ^hop-browser-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+-x86_64\.pkg\.tar\.zst$ ]]
           echo "name=$file" >> "$GITHUB_OUTPUT"
           echo "checksum=$(sha256sum < "$file" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Install, launch, remove and reinstall on CachyOS
+        id: test
         run: |
           mkdir out
           docker run --rm -v "$PWD:/repo:ro" -v "$PWD/out:/out" cachyos/cachyos:latest bash /repo/src/cachyos/ci-test.sh real
           cat out/metrics.txt >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: measurements
-          path: out/metrics.txt
-          if-no-files-found: error
+          echo "metrics=$(base64 -w0 out/metrics.txt)" >> "$GITHUB_OUTPUT"
   release:
     needs: verify
     permissions:
@@ -66,10 +67,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FILE: ${{ needs.verify.outputs.name }}
           SHA: ${{ needs.verify.outputs.sha }}
+          METRICS: ${{ needs.verify.outputs.metrics }}
           DIGEST: ${{ needs.verify.outputs.checksum }}
         run: |
           gh run download "$BUILD_ID" -n hop-linux -D dist
-          gh run download "$GITHUB_RUN_ID" -n measurements -D dist
+          printf '%s' "$METRICS" | base64 -d >dist/metrics.txt
+          test -s dist/metrics.txt
           cp src/cachyos/install.fish dist/
           cd dist
           printf '%s  %s\n' "$DIGEST" "$FILE" | sha256sum --check
