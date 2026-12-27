@@ -5,7 +5,7 @@ import update
 from cryptography.exceptions import InvalidSignature
 z=update.ROOT/"Hop-162.0.2-win64.zip"
 sig=Path(str(z)+".sig").read_bytes()
-v="v0.9.5"
+v="v0.9.6"
 def rejects(kind,fn):
     try:fn()
     except kind:return
@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory(dir=update.WORK) as d:
     (p/"native/hop.version").write_text("v0.5.0")
     (p/"Hop.exe").write_text("old")
     rejects(InvalidSignature,lambda:update.verify(p/"Hop.exe",sig,v))
-    rejects(InvalidSignature,lambda:update.verify(z,sig,"v0.9.6"))
+    rejects(InvalidSignature,lambda:update.verify(z,sig,"v0.9.7"))
     rejects(InvalidSignature,lambda:update.verify(z,bytes(len(sig)),v))
     for path in ["Hop/native/../file","Hop/native/NUL","Hop/native/a:b","Hop/extra.exe"]:
         rejects(ValueError,lambda:update.validate_paths([path]))

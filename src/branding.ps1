@@ -84,4 +84,5 @@ $sheet.Dispose()
 python "$PSScriptRoot\mascots.py" "$Tree"
 if($LASTEXITCODE){throw "Mascot export failed"}
 Copy-Item "$PSScriptRoot\..\assets\assistant.png" "$brand\content\hop-assistant.png" -Force
+Copy-Item "$PSScriptRoot\hop-groq-*.sys.mjs" "$brand\content" -Force
 Copy-Item "$PSScriptRoot\assistant.js" "$brand\content\hop-assistant.js" -Force

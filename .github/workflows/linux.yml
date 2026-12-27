@@ -2,10 +2,10 @@ name: Hop Linux binary
 on:
   workflow_dispatch:
     inputs:
-      ui095:
+      ui096:
         type: boolean
         default: false
-        description: Repackage the verified 0.9.4-3 binary for the 0.9.5 UI update only
+        description: Repackage the verified 0.9.5-1 binary for the 0.9.6 UI update only
   push:
     tags: ['linux-v*']
 permissions:
@@ -20,7 +20,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Prepare disposable builder
-        if: inputs.ui095 != true
+        if: inputs.ui096 != true
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
           df -h /
@@ -28,13 +28,13 @@ jobs:
           cp Hop.patch src/cachyos/{branding.tar.gz,hop,hop.desktop,install.fish,ci-build.sh} build/
           python3 src/cachyos/render.py build
       - name: Reuse the SHA-512 pinned Firefox source
-        if: inputs.ui095 != true
+        if: inputs.ui096 != true
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: build/firefox-*.source.tar.xz
           key: hop-source-${{ hashFiles('SHA512SUMS') }}
       - name: Restore Rust and C/C++ compilation results
-        if: inputs.ui095 != true
+        if: inputs.ui096 != true
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: build/.sccache
@@ -42,19 +42,19 @@ jobs:
           restore-keys: |
             hop-linux-x64-v1-${{ hashFiles('SHA512SUMS') }}-
       - name: Build patched Gecko on Arch
-        if: inputs.ui095 != true
+        if: inputs.ui096 != true
         run: docker run --rm -v "$PWD/build:/build" archlinux:base-devel bash /build/ci-build.sh
       - name: Download exact previous Gecko build
-        if: inputs.ui095
+        if: inputs.ui096
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir build
-          cp src/cachyos/{PKGBUILD.in,repack095.sh,repack095.py,hop,hop.desktop,install.fish} src/hop.{js,css} build/
-          gh release download linux-v0.9.4-3 -p hop-browser-0.9.4-3-x86_64.pkg.tar.zst -O build/base.pkg.tar.zst
+          cp src/cachyos/{PKGBUILD.in,repack096.sh,repack096.py,hop,hop.desktop,install.fish} src/hop.{js,css} src/{assistant.js,start.css,hop-groq-*.sys.mjs} build/
+          gh release download linux-v0.9.5-1 -p hop-browser-0.9.5-1-x86_64.pkg.tar.zst -O build/base.pkg.tar.zst
       - name: Build UI package without recompiling Gecko
-        if: inputs.ui095
-        run: docker run --rm -v "$PWD/build:/build" archlinux:base-devel bash /build/repack095.sh
+        if: inputs.ui096
+        run: docker run --rm -v "$PWD/build:/build" archlinux:base-devel bash /build/repack096.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: hop-linux

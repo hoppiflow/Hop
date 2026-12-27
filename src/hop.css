@@ -196,3 +196,6 @@
 #hop-update-badge .toolbarbutton-icon {display:none!important}
 #hop-update-label {font-size:13px;font-weight:600;margin:9px 3px 4px}
 #hop-body #hop-update {flex:none;background:var(--hop-base);padding:8px;margin-bottom:6px}
+
+#hop-body :is(#hop-key,#hop-key-delete) {flex:none;margin-top:6px;padding:8px;background:var(--hop-base)}
+#hop-key-delete[hidden]{display:none!important}

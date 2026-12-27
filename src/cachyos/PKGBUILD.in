@@ -1,5 +1,5 @@
 pkgname=hop-browser
-pkgver=0.9.5
+pkgver=0.9.6
 pkgrel=1
 pkgdesc="Hop desktop browser on Mozilla Gecko"
 arch=('x86_64')

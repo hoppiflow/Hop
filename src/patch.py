@@ -41,7 +41,7 @@ def apply(tree:Path,src:Path,js:str):
     change("branding/unofficial/locales/en-US/brand.properties",*((key+"=Nightly",key+"=Hop") for key in ["brandShorterName","brandShortName","brandFullName"]))
     entry="  content/branding/aboutDialog.css"
     icons="search private settings download bookmarks history sleep offline wave".split()
-    extra=["hop-pages.css","hop-assistant.png","hop-assistant.js"]+["hop-"+name+".png" for name in icons]
+    extra=["hop-groq-parent.sys.mjs","hop-groq-child.sys.mjs","hop-pages.css","hop-assistant.png","hop-assistant.js"]+["hop-"+name+".png" for name in icons]
     extra+=sorted(p.name for p in (src/"icons").glob("hop-*.svg"))
     change("branding/unofficial/content/jar.mn",(entry,entry+"".join("\n  content/branding/"+f for f in extra)))
     change("base/content/blanktab.html",

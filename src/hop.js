@@ -126,6 +126,8 @@ delayedStartupPromise.then(() => {
     return addControls;
   }
   const addHopReleases=setupHopReleases();
+  const groq=ChromeUtils.importESModule("chrome://branding/content/hop-groq-parent.sys.mjs");
+  groq.registerHopGroq();
 
   let panel, status, detail, meter, interval, policy, busy=false;
   const keep=()=>prefs.getBoolPref("hop.keepLoaded",false);
@@ -358,6 +360,18 @@ return retasmFunc;})();
     const box=x("vbox",panel);
     box.id="hop-body";
     addHopReleases?.(box);
+    if(!PrivateBrowsingUtils.isWindowPrivate(window)){
+      const change=x("button",box,"Хоппи-чан · Ключ Groq");
+      change.id="hop-key";
+      const remove=x("button",box,"Удалить ключ Groq");
+      remove.id="hop-key-delete";
+      panel.addEventListener("popupshown",()=>{
+        remove.hidden=!groq.configured();
+        change.label=remove.hidden?"Хоппи-чан · Добавить ключ Groq":"Хоппи-чан · Изменить ключ Groq";
+      });
+      change.addEventListener("command",()=>{panel.hidePopup();groq.settings(window)});
+      remove.addEventListener("command",()=>{panel.hidePopup();groq.settings(window,true)});
+    }
     const head=x("hbox",box);
     head.id="hop-summary";
     const summary=x("vbox",head);

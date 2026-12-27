@@ -271,6 +271,15 @@ def run():
     return
    if '--assistant' in sys.argv:
     import base64
+    if '--groq-test' in sys.argv:
+     ok=js("""return (async()=>{
+       const {OSKeyStore}=ChromeUtils.importESModule("resource://gre/modules/OSKeyStore.sys.mjs");
+       const sample="test-only-"+Date.now();
+       const cipher=await OSKeyStore.encrypt(sample);
+       return [cipher!==sample,(await OSKeyStore.decrypt(cipher,"hop-groq"))===sample,!!document.getElementById("hop-key")];
+     })()""")
+     print("keystore",ok)
+     assert ok==[True,True,True]
     js('document.getElementById("hop-panel").hidePopup(); window.BrowserCommands.openTab()')
     time.sleep(3)
     call("Marionette:SetContext",value="content")
@@ -279,6 +288,10 @@ def run():
      return call("WebDriver:ExecuteScript",script="const id=x=>document.getElementById(x);"+code,args=[],newSandbox=True)["value"]
     print("open",runchat("id('ask-hop').click();return [document.documentURI,!id('hop-chat').hidden,id('hop-chat-title').textContent,id('hop-eyes').childElementCount]"))
     time.sleep(2)
+    if '--groq-test' in sys.argv:
+     info=runchat("return [id('hop-groq-key').textContent,id('hop-log').textContent,document.querySelector('#hop-chat small').textContent]")
+     print("groq status",info)
+     assert "подключи свой ключ" in info[1]
     print("image",runchat("return [id('hop-figure').naturalWidth,id('hop-figure').naturalHeight]"))
     P('work/hop-chat.png').write_bytes(base64.b64decode(call("WebDriver:TakeScreenshot",full=False)["value"]))
     for q,part in [('Как тебя зовут?', 'Хоппи-чан'),('Сколько будет 7 * 8?', '56'),('Вкладки слева','Вкладки слева'),('1/0','ноль')]:
@@ -288,7 +301,10 @@ def run():
     eye="return Array.from(document.querySelectorAll('.iris'),e=>e.getAttribute('transform'))"
     before=runchat(eye)
     time.sleep(2)
-    assert len(before)==18 and before!=runchat(eye)
+    print("eyes",len(before),runchat("return [document.hidden,window.matchMedia('(prefers-reduced-motion: reduce)').matches]"))
+    assert len(before)==18
+    if not runchat("return document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches"):
+     assert before!=runchat(eye)
     assert runchat("id('hop-close').click();return id('hop-chat').hidden")
     print("assistant passed")
     return
@@ -299,6 +315,15 @@ def run():
      window.getComputedStyle(c).listStyleImage,p.state,p.getBoundingClientRect().width,
      window.getComputedStyle(b.selectedTab.querySelector('.tab-background')).backgroundColor]""")
     print("header",state)
+    if '--groq-test' in sys.argv:
+     ok=js("""return (async()=>{
+       const {OSKeyStore}=ChromeUtils.importESModule("resource://gre/modules/OSKeyStore.sys.mjs");
+       const sample="test-only-"+Date.now();
+       const cipher=await OSKeyStore.encrypt(sample);
+       return [cipher!==sample,(await OSKeyStore.decrypt(cipher,"hop-groq"))===sample,!!document.getElementById("hop-key")];
+     })()""")
+     print("keystore",ok)
+     assert ok==[True,True,True]
     js('document.getElementById("hop-panel").hidePopup(); window.BrowserCommands.openTab()')
     time.sleep(2)
     print("newtab",js("return [b.selectedBrowser.currentURI.spec,b.tabs.length]"))

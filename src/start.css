@@ -80,3 +80,6 @@
 }
 @media(max-height:400px){#hop-log {max-height:16vh} #hop-art {top:0} #hop-portrait{width:63vh}}
 @media(prefers-reduced-motion:reduce){#hop-eyes .iris,#hop-start #ask-hop{transition:none}}
+
+#hop-chat #hop-groq-key {padding:5px 10px;font-size:12px;margin-inline-start:10px}
+#hop-groq-key[hidden]{display:none!important}

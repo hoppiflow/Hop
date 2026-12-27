@@ -62,6 +62,7 @@
       eyes=drawEyes();
     }
     chat.hidden=false;
+    send("status");
     button.hidden=true;
     button.setAttribute("aria-expanded","true");
     document.body.classList.add("with-hoppy");
@@ -71,6 +72,9 @@
   function close(){
     clearTimeout(timer);
     chat.hidden=true;
+    send("reset");
+    pending=false;input.disabled=false;input.value="";last="";
+    display("Что хочешь узнать?");
     document.body.classList.remove("with-hoppy");
     button.hidden=false;
     button.setAttribute("aria-expanded","false");
@@ -121,18 +125,77 @@
     if(/привет|здравств|хай|как дела|hello|^ку$/.test(q))return "Привет! Я Хоппи-чан. Что подсказать?";
     return "Пока я этого не знаю. Спроси про Hop, дату, время или напиши пример вроде 48 / 6.";
   }
-  function ask(value){
-    const q=value.trim();
-    if(!q)return;
+  let seq=0,mode="offline",pending=false,last="";
+  const label=chat.querySelector("small");
+  const key=document.createElement("button");
+  key.type="button";key.id="hop-groq-key";
+  label.after(key);
+  input.maxLength=2000;
+  function showMode(state){
+    mode=state;
+    key.hidden=state==="private"||state==="blocked";
+    key.textContent=state==="online"?"Сменить ключ":"Ввести ключ Groq";
+    label.textContent=({private:"Приватно · офлайн",online:"Groq · GPT-OSS 120B",limit:"Лимит Groq",denied:"Нет доступа"})[state]||"Офлайн";
+  }
+  showMode("offline");
+  function send(name,q){
+    document.dispatchEvent(new CustomEvent("HopQuestion",{bubbles:true,detail:JSON.stringify({name,q,id:++seq})}));
+  }
+  function display(text){
     const line=document.createElement("p");
-    line.textContent=reply(q);
+    line.textContent=text;
     log.replaceChildren(line);
     log.scrollTop=0;
+  }
+  const notices={
+    limit:"У меня закончился доступный лимит Groq. Подожди немного или введи свой ключ через кнопку рядом с моим именем. Пока отвечаю офлайн.",
+    denied:"Groq отклонил запрос. Проверь доступ или замени API-ключ в настройках Hop.",
+    locked:"Не удалось открыть хранилище ключей. Пока отвечаю офлайн.",
+    error:"Groq сейчас недоступен. Попробуй позже.",
+    busy:"Я ещё отвечаю на другой вопрос. Попробуй через минуту.",
+    secret:"Не отправляй ключ в чат. Используй кнопку «Ввести ключ Groq»."
+  };
+  document.addEventListener("HopAnswer",event=>{
+    let result;
+    try{result=JSON.parse(event.detail)}catch{return}
+    if(chat.hidden||!result||result.state==="reset"||(result.id!==seq&&result.id!==0))return;
+    if(result.id===0&&pending)return;
+    const asked=pending;
+    pending=false;
+    input.disabled=false;
+    showMode(result.state);
+    if(result.answer)display(result.answer);
+    else if(notices[result.state])display(notices[result.state]+(asked&&result.state!=="secret"?"\n\n"+reply(last):""));
+    else if(asked)display(reply(last));
+    else if(result.state==="offline")display("Я отвечаю офлайн. Для свободного диалога подключи свой ключ Groq через кнопку рядом с моим именем.");
+    else if(result.state==="online")display("Я на связи! Вопросы и недавние реплики этого чата отправляются в Groq.");
+    if(asked||result.id===0)input.focus();
+  });
+  function ask(value){
+    const q=value.trim();
+    if(!q||pending)return;
     byId("hop-examples").hidden=true;
     input.value="";
-    input.focus();
-
+    last=q;
+    if(/gsk_[\w-]{20,}/.test(q)){last="";display(notices.secret);return}
+    if(mode==="private"||mode==="blocked"||mode==="offline"){
+      const local=reply(q);
+      display(local+(mode==="offline"&&local.startsWith("Пока")?"\nДля других вопросов подключи свой ключ Groq.":""));
+      input.focus();
+      return;
+    }
+    pending=true;
+    input.disabled=true;
+    display("Думаю…");
+    send("ask",q);
+    const id=seq;
+    setTimeout(()=>{
+      if(seq===id&&pending){
+        send("reset");pending=false;input.disabled=false;display(notices.error);input.focus();
+      }
+    },42000);
   }
+
   byId("hop-question").addEventListener("submit",e=>{e.preventDefault();ask(input.value)});
   byId("hop-examples").addEventListener("click",e=>{if(e.target.localName==="button")ask(e.target.textContent)});
 })();

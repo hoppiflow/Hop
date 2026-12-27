@@ -92,6 +92,7 @@ def install(file,sig,v,root):
         for n in ("Hop.exe","native/firefox.exe","native/xul.dll","native/browser/omni.ja"):
             if not (stage/n).is_file():raise ValueError("Incomplete package")
         if engine(stage)<engine(root):raise ValueError("Gecko rollback")
+        (stage/"native/browser/.purgecaches").touch()
         backup=root/"work"/("previous-"+str(time.time_ns()))
         backup.mkdir()
         moved=[]
