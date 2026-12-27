@@ -43,9 +43,9 @@ function hop_install
         set -l match (string match -r '^hop-browser-([0-9]+\.[0-9]+\.[0-9]+-[0-9]+)-x86_64\.pkg\.tar\.zst$' -- "$name")
         test (count $match) -eq 2; and string match -qr '^[1-9][0-9]*$' -- "$id"; and string match -qr '^[1-9][0-9]*$' -- "$size"; and string match -qr '^[0-9a-f]{64}$' -- "$digest"
         or hop_fail 'Некорректные данные релиза.'
-        set -l version $match[2]
+        set -l hop_version $match[2]
         set -l current (pacman -Q "$pkg" 2>/dev/null | string split -f2 ' ')
-        if test (count $current) -eq 1; and test (vercmp "$current" "$version") -ge 0
+        if test (count $current) -eq 1; and test (vercmp "$current" "$hop_version") -ge 0
             echo "Hop $current уже установлен."
             return 0
         end
@@ -58,7 +58,7 @@ function hop_install
                 if test -f "$part"; and test (stat -c %s -- "$part") -ge "$size"
                     rm -f -- "$part"; or hop_fail 'Ошибка кэша.'
                 end
-                echo "Загрузка Hop $version ($size байт)…"
+                echo "Загрузка Hop $hop_version ($size байт)…"
                 set -l token (gh auth token --hostname github.com)
                 or hop_fail 'Не удалось получить доступ к GitHub.'
                 printf 'Authorization: Bearer %s\n' "$token" | curl -q --proto '=https' --proto-redir '=https' --location --fail --progress-bar --continue-at - --retry 3 --connect-timeout 20 --header @- --header 'Accept: application/octet-stream' --output "$part" "https://api.github.com/repos/$repo/releases/assets/$id"
@@ -70,7 +70,7 @@ function hop_install
             end
             mv -fT -- "$part" "$file"; or hop_fail 'Ошибка записи кэша.'
         end
-        test (pacman -Qp "$file") = "$pkg $version"; or hop_fail 'Имя или версия не совпадает.'
+        test (pacman -Qp "$file") = "$pkg $hop_version"; or hop_fail 'Имя или версия не совпадает.'
         sudo pacman -U --needed "$file"; or hop_fail 'pacman не завершил установку.'
         echo 'Готово. Запусти hop или выбери Hop в меню приложений.'
     end 9>install.lock
