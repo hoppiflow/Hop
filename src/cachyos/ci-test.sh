@@ -9,6 +9,12 @@ export PATH=/tmp/tools:$PATH
 cat >/tmp/tools/gh <<'SH'
 #!/bin/bash
 if [[ $1 == auth ]]; then echo dummy; exit; fi
+if test -f /tmp/mock-timeout; then
+  echo x >>/tmp/tries
+  echo 'dial tcp 140.82.121.5:443: i/o timeout' >&2
+  exit 1
+fi
+if test -f /tmp/mock-404; then echo 'gh: Not Found (HTTP 404)' >&2; exit 1; fi
 cat /tmp/metadata
 SH
 cat >/tmp/tools/sudo <<'SH'
@@ -44,6 +50,15 @@ fi
 ln -s "$package" /tmp/payload
 bytes=$(stat -c %s "$package")
 sha=$(sha256sum <"$package" | cut -d' ' -f1)
+touch /tmp/mock-timeout
+if run > /tmp/response 2>&1; then exit 1; fi
+grep -F 'Нет ответа от api.github.com' /tmp/response
+test "$(wc -l </tmp/tries)" = 3
+rm /tmp/mock-timeout
+touch /tmp/mock-404
+if run > /tmp/response 2>&1; then exit 1; fi
+grep -F 'GitHub вернул 404' /tmp/response
+rm /tmp/mock-404
 touch /tmp/metadata
 if run; then exit 1; fi
 printf '%s\t1\t%s\tsha256:%s\n' "$(basename "$package")" "$bytes" "$sha" >/tmp/metadata

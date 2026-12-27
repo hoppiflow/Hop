@@ -48,13 +48,29 @@ function hop_install
         else
             command -q gh; and command -q curl; or hop_fail 'Для онлайн-установки нужны github-cli и curl. Для локальной укажи путь к пакету.'
             set -l query '[.[] | select(.draft==false and .prerelease==false and (.tag_name|startswith("linux-v"))) | .assets[] | select(.name|test("^hop-browser-[0-9]+[.][0-9]+[.][0-9]+-[0-9]+-x86_64[.]pkg[.]tar[.]zst$"))] | first | select(.!=null) | [.name,.id,.size,.digest] | @tsv'
-            set -l row (gh api --hostname github.com "repos/$repo/releases?per_page=100" --jq "$query")
-            or begin
-                set -l account (gh api --hostname github.com user --jq .login 2>/dev/null)
-                if test (count $account) -eq 1
-                    hop_fail "Аккаунт $account не смог получить релизы $repo. Проверь доступ к закрытому репозиторию и права чтения Contents. Для смены аккаунта — gh auth switch."
+            set -l row
+            for attempt in 1 2 3
+                set row (timeout 12s gh api --hostname github.com "repos/$repo/releases?per_page=100" --jq "$query" 2>&1)
+                set -l rc $status
+                if test $rc -eq 0
+                    break
                 end
-                hop_fail 'Проверь сеть и вход через gh auth login --hostname github.com.'
+                set -l reason (string join ' ' -- $row)
+                if test $rc -eq 124; or string match -riq 'timeout|timed out|dial tcp|no such host|network is unreachable|connection (reset|refused)|temporary failure|unexpected EOF|HTTP 5[0-9][0-9]' -- "$reason"
+                    if test $attempt -eq 3
+                        hop_fail 'Нет ответа от api.github.com после трёх попыток. Проверь соединение или укажи локальный пакет.'
+                    end
+                    echo "GitHub не отвечает. Повтор после попытки $attempt из 3…" >&2
+                    sleep $attempt
+                    continue
+                end
+                if string match -riq 'HTTP 404' -- "$reason"
+                    hop_fail "GitHub вернул 404. Проверь доступ к закрытому репозиторию $repo через gh auth status и gh api repos/$repo."
+                end
+                if string match -riq 'HTTP 401|gh auth login' -- "$reason"
+                    hop_fail 'Проверь вход через gh auth login --hostname github.com.'
+                end
+                hop_fail "Не удалось получить релизы GitHub. $reason"
             end
             test (count $row) -eq 1; or hop_fail 'Готовый Linux-пакет ещё не опубликован. Локальная сборка не требуется.'
             set -l fields (string split \t -- "$row")
