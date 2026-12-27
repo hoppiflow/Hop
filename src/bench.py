@@ -49,7 +49,10 @@ if '--single' in sys.argv:
  with (profile/'user.js').open('a') as f:f.write('user_pref("dom.ipc.processCount.webIsolated",1);\n')
 if smoke:
  with (profile/'user.js').open('a') as f:f.write('user_pref("remote.prefs.recommended",false);\n')
-proc=subprocess.Popen([exe,*(['-private'] if '--private-ui' in sys.argv else []),'-no-remote','-profile',profile,*([] if smoke else ['-headless']),'-marionette','-remote-allow-system-access','about:blank'],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS="1"),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+persist='--persist' in sys.argv
+if persist:assert smoke and name=='Hop'
+def start():
+ return subprocess.Popen([exe,*(['-private'] if '--private-ui' in sys.argv else []),'-no-remote','-profile',profile,*([] if smoke else ['-headless']),'-marionette','-remote-allow-system-access',*([] if persist else ['about:blank'])],env=dict(os.environ,MOZ_REMOTE_ALLOW_SYSTEM_ACCESS="1"),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 def run():
  for _ in range(120):
   try: s=socket.create_connection(('127.0.0.1',port),.5);break
@@ -88,6 +91,36 @@ def run():
   if smoke:
    time.sleep(2)
    print(js("""return {sandbox:Services.prefs.getIntPref('security.sandbox.content.level',-1),phishing:Services.prefs.getBoolPref('browser.safebrowsing.phishing.enabled',false),malware:Services.prefs.getBoolPref('browser.safebrowsing.malware.enabled',false),fission:Services.appinfo.fissionAutostart,hopCheck:typeof ChromeUtils.importESModule("moz-src:///browser/components/tabbrowser/TabUnloader.sys.mjs").TabUnloader.hopCanDiscard}"""))
+   if persist:
+    js("document.getElementById('hop-control').doCommand()")
+    time.sleep(.6)
+    result=js("""return [document.getElementById('hop-resume').checked,document.getElementById('hop-left').checked,
+    Services.prefs.getIntPref('hop.cap'),Array.from(b.tabs).some(t=>t.linkedBrowser.currentURI.spec==='about:support')]""")
+    print("persist",phase,result)
+    if phase==0:
+     assert result[0]
+     js("""document.querySelector('[data-pref="cap"][data-value="8"]').doCommand();
+      document.getElementById("hop-left").click()""")
+     time.sleep(1)
+     js("""b.selectedTab=b.addTrustedTab("about:support")""")
+     time.sleep(3)
+    elif phase==1:
+     assert result==[True,True,8,True]
+     js("document.getElementById('hop-resume').click()")
+    else:
+     assert result==[False,True,8,False]
+    return
+   if "--parity" in sys.argv:
+    flags=js("""const p=Services.prefs, result={fission:Services.appinfo.fissionAutostart,
+      version:Services.appinfo.version};
+     for(const k of ["security.sandbox.content.level","security.sandbox.socket.process.level","security.sandbox.gpu.level","security.sandbox.rdd.level","security.tls.version.min","security.tls.version.max","security.OCSP.enabled","security.cert_pinning.enforcement_level","security.mixed_content.block_active_content","security.mixed_content.block_display_content","security.ssl.require_safe_negotiation","security.remote_settings.crlite_filters.enabled","security.pki.crlite_mode","security.enterprise_roots.enabled","security.block_script_with_wrong_mime","security.csp.enable","extensions.blocklist.enabled","xpinstall.signatures.required","extensions.langpacks.signatures.required","extensions.webextensions.restrictedDomains","browser.safebrowsing.phishing.enabled","browser.safebrowsing.malware.enabled","browser.safebrowsing.downloads.enabled","browser.safebrowsing.downloads.remote.enabled","browser.safebrowsing.blockedURIs.enabled","security.dialog_enable_delay","network.cookie.cookieBehavior","dom.security.https_only_mode","dom.security.https_only_mode_pbm","privacy.trackingprotection.enabled","privacy.trackingprotection.pbmode.enabled","browser.contentblocking.category","app.update.enabled","browser.tabs.remote.autostart","security.sandbox.content.win32k-disable","security.sandbox.content.win32k-disable-default","browser.tabs.remote.useCrossOriginOpenerPolicy","security.webauth.webauthn","security.fileuri.strict_origin_policy","dom.security.featurePolicy.enabled","extensions.install.requireBuiltInCerts","extensions.update.requireBuiltInCerts","network.stricttransportsecurity.preloadlist"]){
+       const type=p.getPrefType(k);
+       result[k]=type===128?p.getBoolPref(k):type===64?p.getIntPref(k):type===32?p.getStringPref(k):null;
+     }
+     return result""")
+    print("preferences",json.dumps(flags))
+    print("mozilla blocklist",js("""return typeof ChromeUtils.importESModule("resource://gre/modules/Blocklist.sys.mjs").Blocklist"""))
+    return
    if "--security" in sys.argv:
     state=js("""const p=Services.prefs;
      const keys=['dom.security.https_only_mode','dom.security.https_only_mode_pbm','privacy.trackingprotection.enabled','privacy.trackingprotection.pbmode.enabled','browser.safebrowsing.phishing.enabled','browser.safebrowsing.malware.enabled','browser.safebrowsing.downloads.enabled','xpinstall.signatures.required'];
@@ -110,8 +143,67 @@ def run():
    print(js("""const c=document.getElementById('hop-control');c.doCommand();
    return [document.title,c.getBoundingClientRect().width,window.getComputedStyle(c).backgroundColor,Services.prefs.getIntPref('hop.minutes'),Services.prefs.getBoolPref('datareporting.healthreport.uploadEnabled')]"""))
    time.sleep(1)
-   print(js("""const p=document.getElementById('hop-panel');let buttons=p.querySelectorAll('button');buttons[7].doCommand();
+   print(js("""const p=document.getElementById('hop-panel');let buttons=p.querySelectorAll('button');p.querySelector('[data-pref="theme"][data-value="dark"]').doCommand();
    return [p.state,p.getBoundingClientRect().height,document.documentElement.getAttribute('hop-theme'),Array.from(buttons,b=>[b.label,b.clientWidth,b.scrollWidth])]"""))
+   if "--roll-test" in sys.argv:
+    state=js("""const badge=document.getElementById("hop-update-badge");
+     const item=document.getElementById("hop-update");
+     const send=s=>Services.obs.notifyObservers(null,"hop-release-state-v1",s);
+     send("available v0.9.6");
+     const result=[badge.label,badge.getBoundingClientRect().width,item.label];
+     send("current ");
+     result.push(badge.hidden);
+     send("error ");
+     result.push(document.getElementById("hop-update-label").value);
+     send("idle ");
+     return result""")
+    print("badge",state)
+    assert state[0]=="Доступно новое обновление" and state[1]>0 and "0.9.6" in state[2] and state[3] and "GitHub" in state[4]
+    for _ in range(60):
+     time.sleep(1)
+     status=js("return document.getElementById('hop-update-label').value")
+     if status not in ["Обновления Hop","Проверяем GitHub…"]:break
+    print("actual probe",status)
+    assert status in ["Установлена актуальная версия","Доступно новое обновление"]
+    return
+
+   if "--password-test" in sys.argv:
+    fixture=profile/"mock.csv"
+    fixture.write_text('url,username,password\nhttps://hop-test.invalid,test,example-only\n',encoding="utf8")
+    try:
+     result=js("""return (async()=>{
+       const {LoginCSVImport}=ChromeUtils.importESModule("resource://gre/modules/LoginCSVImport.sys.mjs");
+       const button=document.getElementById("hop-passwords");
+       const path=PathUtils.join(PathUtils.profileDir,"mock.csv");
+       const run=async()=> (await LoginCSVImport.importFromCSV(path)).map(row=>row.result);
+       return [button?.clientWidth>0,await run(),await run()];
+     })()""")
+     print("password test",result)
+     assert result[:2]==[True,["added"]] and "added" not in result[2]
+    finally:
+     fixture.unlink(missing_ok=True)
+    return
+
+   if "--import-test" in sys.argv:
+    code=P("src/hop.js").read_text(encoding="utf8")
+    code=code[code.index("  function firefoxChanges"):code.index("  function createPanel")]
+    result=js("""return (async()=>{
+      const prefs=Services.prefs;
+      const {MigrationUtils}=ChromeUtils.importESModule("moz-src:///browser/components/migration/MigrationUtils.sys.mjs");
+      const {BookmarkJSONUtils}=ChromeUtils.importESModule("resource://gre/modules/BookmarkJSONUtils.sys.mjs");
+      const ready=["hop-import","hop-migrate"].every(id=>document.getElementById(id)?.clientWidth>0);
+      const base=PathUtils.join(Services.dirsvc.get("AppData",Ci.nsIFile).path,"Mozilla","Firefox","Profiles");
+      const profiles=await IOUtils.getChildren(base);
+      const key="general.smoothScroll";
+      prefs.setBoolPref(key,true);
+      const test=['user_pref("general.smoothScroll", false);','user_pref("security.tls.version.min", 0);','user_pref("sidebar.verticalTabs", "true");','user_pref("browser.uidensity", 999);'].join(String.fromCharCode(10));
+    """+code+"""
+      return [ready,typeof MigrationUtils.showMigrationWizard,typeof BookmarkJSONUtils.importFromFile,profiles.length,firefoxChanges(test).map(c=>c.key)];
+    })()""")
+    print("import test",result)
+    assert result[:3]==[True,"function","function"] and result[4]==["general.smoothScroll"]
+    return
+
    if "--look" in sys.argv:
     import base64
     def screenshot(dest):
@@ -312,6 +404,7 @@ def run():
     time.sleep(3)
     print('restored',js('return Array.from(b.tabs).filter(t=>!t.hasAttribute("pending") && t.label.startsWith("Ready") && !t.hasAttribute("busy")).length'))
  finally:call('Marionette:Quit',flags=['eForceQuit'])
-run()
-
-
+for phase in range(3 if persist else 1):
+ proc=start()
+ run()
+ if persist:proc.wait(timeout=45)

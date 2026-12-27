@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 Set-Location D:\Hop
 $cert=Get-Item Cert:\CurrentUser\My\07D9EEEC319DD541C79935AB4903A03EA02C93EA
 if(!$Archive){
- foreach($p in 'work\Hop.exe','obj\dist\firefox\firefox.exe'){
+ foreach($p in 'work\Hop.exe','obj\dist\firefox\HopUpdate.exe','obj\dist\firefox\firefox.exe'){
   $s=Set-AuthenticodeSignature -FilePath $p -Certificate $cert -HashAlgorithm SHA256
   if($s.SignerCertificate.Thumbprint -ne $cert.Thumbprint -or $s.Status -notin 'UnknownError','NotTrusted','Valid'){throw "Signing failed $p $($s.Status)"}
   "$p $($s.Status)"

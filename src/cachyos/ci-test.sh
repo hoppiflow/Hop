@@ -35,7 +35,7 @@ test "$(stat -c %s "$2")" = 5 || exit 15
 tail -c +6 /tmp/payload >>"$2"
 SH
 chmod +x /tmp/tools/*
-run() { runuser -u tester -- env PATH="$PATH" fish -N /repo/src/cachyos/install.fish; }
+run() { runuser -u tester -- env PATH="$PATH" fish -N /repo/src/cachyos/install.fish "$@"; }
 if [[ "$1" == fixture ]]; then
   echo 'Fixture only. No Hop benchmark.'
   mkdir -p /tmp/sample/usr/share/hop-test
@@ -63,6 +63,9 @@ touch /tmp/metadata
 if run; then exit 1; fi
 printf '%s\t1\t%s\tsha256:%s\n' "$(basename "$package")" "$bytes" "$sha" >/tmp/metadata
 if [[ "$1" == fixture ]]; then
+  test "$(run --probe)" = "AVAILABLE 0.9.4-3"
+  if run --update 0.9.4-2 123; then exit 1; fi
+  test ! -f /tmp/requests
   touch /tmp/corrupt
   if run; then exit 1; fi
   rm /tmp/corrupt
@@ -78,6 +81,7 @@ start=$(date +%s%3N)
 run
 elapsed=$(( $(date +%s%3N) - start ))
 pacman -Q hop-browser
+test "$(run --probe)" = CURRENT
 run
 if [[ "$1" == fixture ]]; then
   test "$(wc -l </tmp/requests)" = 3
