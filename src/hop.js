@@ -173,6 +173,85 @@ return retasmFunc;})();
     prefs.removeObserver("hop.keepLoaded",schedule);
     prefs.removeObserver("hop.theme",syncTheme);
   },{once:true});
+  // Only accept literal values from a small set of UI preferences.
+  function firefoxChanges(text) {
+    const rules=new Map();
+    for(const key of [
+      "browser.tabs.warnOnClose","browser.tabs.warnOnOpen","browser.tabs.loadInBackground",
+      "browser.tabs.closeWindowWithLastTab","browser.tabs.insertAfterCurrent",
+      "browser.ctrlTab.sortByRecentlyUsed","browser.bookmarks.showMobileBookmarks",
+      "browser.download.useDownloadDir","browser.download.alwaysOpenPanel",
+      "browser.urlbar.suggest.history","browser.urlbar.suggest.bookmark",
+      "browser.urlbar.suggest.openpage","browser.urlbar.suggest.topsites",
+      "browser.search.openintab","browser.search.context.loadInBackground",
+      "general.smoothScroll","general.autoScroll","sidebar.position_start",
+      "sidebar.verticalTabs","browser.zoom.siteSpecific","zoom.full"
+    ]) rules.set(key,v=>typeof v==="boolean");
+    rules.set("sidebar.visibility",v=>["always-show","hide-on-close","expand-on-hover"].includes(v));
+    rules.set("browser.toolbars.bookmarks.visibility",v=>["always","never","newtab"].includes(v));
+    rules.set("browser.uidensity",v=>[0,1,2].includes(v));
+    rules.set("browser.startup.page",v=>[0,1,3].includes(v));
+    rules.set("layout.css.prefers-color-scheme.content-override",v=>[0,1,2].includes(v));
+    const changes=new Map();
+    for(const line of text.split(/\r?\n/)){
+      const match=/^user_pref\("([a-zA-Z0-9._-]+)", (.+)\);$/.exec(line);
+      if(!match)continue;
+      const key=match[1];
+      const check=rules.get(key) || (/^font\.(?:size\.(?:fixed|variable)|minimum-size)\.[a-z-]+$/.test(key)
+        ? v=>Number.isInteger(v)&&v>=0&&v<=72 : null);
+      if(!check||prefs.prefIsLocked(key))continue;
+      let v;
+      try{v=JSON.parse(match[2]);}catch{continue;}
+      if(!check(v))continue;
+      const type=typeof v==="string"?"String":typeof v==="boolean"?"Bool":"Int";
+      const before=prefs["get"+type+"Pref"](key,v);
+      if(before!==v)changes.set(key,{key,type,before,v});
+    }
+    return [...changes.values()];
+  }
+  async function importFirefox(){
+    const title="Перенос из Firefox";
+    const message=t=>Services.prompt.alert(window,title,t);
+    const choose=(t,options)=>{
+      const result={value:0};
+      return Services.prompt.select(window,title,t,options,result)?result.value:-1;
+    };
+    const base=PathUtils.join(Services.dirsvc.get("AppData",Ci.nsIFile).path,"Mozilla","Firefox","Profiles");
+    const profiles=[];
+    if(await IOUtils.exists(base)){
+      for(const path of await IOUtils.getChildren(base)){
+        const file=PathUtils.join(path,"prefs.js");
+        if(path!==PathUtils.profileDir && await IOUtils.exists(file)){
+          profiles.push({path,file,time:(await IOUtils.stat(file)).lastModified});
+        }
+      }
+    }
+    profiles.sort((a,b)=>b.time-a.time);
+    if(!profiles.length)return message("Профили Firefox в стандартной папке Windows не найдены.");
+    const profile=profiles[choose("Выбери профиль Firefox. Сначала показаны недавно изменённые.",
+      profiles.map(p=>PathUtils.filename(p.path)+" · "+new Date(p.time).toLocaleDateString()))];
+    if(!profile)return;
+    const mode=choose("Что перенести?",["Настройки вкладок, страниц и интерфейса","Закладки из последней копии Firefox"]);
+    if(mode===0){
+      const changes=firefoxChanges(await IOUtils.readUTF8(profile.file));
+      if(!changes.length)return message("Среди явно заданных в Firefox настроек нет отличий, которые можно перенести.");
+      const list=changes.map(c=>c.key+"   "+c.before+" → "+c.v).join("\n");
+      if(!Services.prompt.confirm(window,title,"Применить изменения в Hop?\n\n"+list))return;
+      for(const c of changes)prefs["set"+c.type+"Pref"](c.key,c.v);
+      prefs.savePrefFile(null);
+      message("Изменено настроек: "+changes.length+". Часть изменений появится после перезапуска Hop.");
+    }else if(mode===1){
+      const dir=PathUtils.join(profile.path,"bookmarkbackups");
+      const files=await IOUtils.exists(dir)?await IOUtils.getChildren(dir):[];
+      const file=files.filter(f=>/^bookmarks-\d{4}-\d\d-\d\d_.*\.jsonlz4$/.test(PathUtils.filename(f))).sort().pop();
+      if(!file)return message("Firefox пока не создал резервную копию закладок в этом профиле.");
+      const name=PathUtils.filename(file);
+      if(!Services.prompt.confirm(window,title,"Добавить закладки из копии от "+name.slice(10,20)+"? Текущие закладки сохранятся. Возможны дубликаты."))return;
+      const {BookmarkJSONUtils}=ChromeUtils.importESModule("resource://gre/modules/BookmarkJSONUtils.sys.mjs");
+      await BookmarkJSONUtils.importFromFile(file,{replace:false});
+      message("Импорт закладок завершён. Открыть библиотеку можно через Ctrl + Shift + O.");
+    }
+  }
   function createPanel(){
     panel=x("panel",document.getElementById("mainPopupSet"));
     panel.id="hop-panel";
@@ -231,6 +310,18 @@ return retasmFunc;})();
       prefs.setBoolPref("sidebar.verticalTabs",on);
       panel.hidePopup();
     });
+    const resume=x("checkbox",box,"Восстанавливать окна и вкладки");
+    resume.id="hop-resume";
+    const startup="browser.startup.page";
+    resume.addEventListener("command",()=>{
+      prefs.setIntPref(startup,resume.checked?3:1);
+    });
+    // Flush only explicit settings changes, never tab activity.
+    box.addEventListener("command",event=>{
+      if(event.target.localName==="checkbox"||event.target.hasAttribute("aria-pressed")){
+        prefs.savePrefFile(null);
+      }
+    });
     const defer=x("checkbox",box,"Загружать ссылки из группы по выбору");
     defer.id="hop-defer";
     const retain=x("checkbox",box,"Держать вкладки загруженными");
@@ -241,10 +332,51 @@ return retasmFunc;})();
     });
     defer.style.marginTop="10px";
     defer.addEventListener("command",()=>prefs.setBoolPref("hop.deferBatch",defer.checked));
+    const transfer=x("button",box,"Перенести из Firefox…");
+    transfer.id="hop-import";
+    transfer.addEventListener("command",()=>{
+      panel.hidePopup();
+      importFirefox().catch(error=>{
+        console.error(error);
+        Services.prompt.alert(window,"Hop","Не удалось завершить импорт. Проверь доступ к профилю Firefox.");
+      });
+    });
+    const passwords=x("button",box,"Перенести пароли из файла…");
+    passwords.id="hop-passwords";
+    passwords.addEventListener("command",async()=>{
+      panel.hidePopup();
+      const title="Перенос паролей";
+      const warn="В Firefox открой about:logins → меню ⋯ → «Экспортировать пароли». Выбери полученный CSV или TSV.\n\nФайл содержит пароли в открытом виде. Храни его локально и удали после проверки импорта. Совпадающие записи могут обновиться.";
+      if(!Services.prompt.confirm(window,title,warn))return;
+      try{
+        const picker=Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+        picker.init(window.browsingContext,title,Ci.nsIFilePicker.modeOpen);
+        picker.appendFilter("CSV / TSV","*.csv;*.tsv");
+        picker.addToRecentDocs=false;
+        if(await new Promise(resolve=>picker.open(resolve))!==Ci.nsIFilePicker.returnOK)return;
+        if(!/\.(csv|tsv)$/i.test(picker.file.leafName))throw new Error();
+        const {LoginCSVImport}=ChromeUtils.importESModule("resource://gre/modules/LoginCSVImport.sys.mjs");
+        const rows=await LoginCSVImport.importFromCSV(picker.file.path);
+        const added=rows.filter(r=>r.result==="added").length;
+        const updated=rows.filter(r=>r.result==="modified").length;
+        Services.prompt.alert(window,title,"Добавлено: "+added+"\nОбновлено: "+updated+"\nБез изменений или пропущено: "+(rows.length-added-updated)+"\n\nПроверь записи в about:logins и удали файл экспорта.");
+      }catch{
+        Services.prompt.alert(window,title,"Не удалось завершить импорт. Проверь формат файла и доступ к менеджеру паролей.");
+      }
+    });
+    const wizard=x("button",box,"Другие браузеры и файлы…");
+    wizard.id="hop-migrate";
+    wizard.addEventListener("command",()=>{
+      panel.hidePopup();
+      const {MigrationUtils}=ChromeUtils.importESModule("moz-src:///browser/components/migration/MigrationUtils.sys.mjs");
+      MigrationUtils.showMigrationWizard(window,{});
+    });
     const settings=x("button",box,"Все настройки Hop");
     settings.id="hop-settings";
     settings.addEventListener("command",()=>{panel.hidePopup();window.openPreferences();});
     panel.addEventListener("popupshown",()=>{
+      resume.disabled=prefs.prefIsLocked(startup)||prefs.getBoolPref("browser.privatebrowsing.autostart",false);
+      resume.checked=prefs.getIntPref(startup)===3&&!prefs.getBoolPref("browser.privatebrowsing.autostart",false);
       defer.checked=prefs.getBoolPref("hop.deferBatch",true);
       refresh();
     });

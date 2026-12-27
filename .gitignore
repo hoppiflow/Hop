@@ -17,3 +17,5 @@
 !/prepare.ps1
 **/__pycache__/
 *.pyc
+
+!/.github/

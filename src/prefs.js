@@ -7,6 +7,7 @@ pref("browser.urlbar.suggest.quicksuggest.nonsponsored", false);
 pref("browser.discovery.enabled", false);
 pref("browser.newtab.preload", false);
 pref("dom.ipc.processPrelaunch.enabled", false);
+pref("browser.startup.page", 3);
 pref("browser.sessionstore.restore_on_demand", true);
 pref("browser.sessionstore.restore_pinned_tabs_on_demand", true);
 pref("browser.cache.memory.capacity", 32768);

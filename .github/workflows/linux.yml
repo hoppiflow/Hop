@@ -1,0 +1,32 @@
+name: Hop Linux binary
+on:
+  workflow_dispatch:
+  push:
+    tags: ['linux-v*']
+permissions:
+  contents: read
+concurrency: hop-linux-release
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Prepare disposable builder
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
+          df -h /
+          mkdir build
+          cp Hop.patch src/cachyos/{branding.tar.gz,hop,hop.desktop,ci-build.sh} build/
+          python3 src/cachyos/render.py build
+      - name: Build patched Gecko on Arch
+        run: docker run --rm -v "$PWD/build:/build" archlinux:base-devel bash /build/ci-build.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hop-linux
+          path: build/*.pkg.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
