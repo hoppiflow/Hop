@@ -1,0 +1,78 @@
+name: Test and release Hop for CachyOS
+on:
+  workflow_run:
+    workflows: ['Hop Linux binary']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: Successful Hop Linux binary run ID
+        required: true
+permissions:
+  contents: read
+  actions: read
+env:
+  BUILD_ID: ${{ inputs.build_id || github.event.workflow_run.id }}
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+      checksum: ${{ steps.source.outputs.checksum }}
+      name: ${{ steps.source.outputs.name }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ $BUILD_ID =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_ID" > run.json
+          jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .conclusion=="success" and .path==".github/workflows/linux.yml" and .head_repository.full_name==$repo
+            and ((.event=="workflow_dispatch" and .head_branch=="main") or (.event=="push" and (.head_branch|startswith("linux-v"))))' run.json
+          echo "sha=$(jq -r .head_sha run.json)" >> "$GITHUB_OUTPUT"
+          gh run download "$BUILD_ID" -n hop-linux -D dist
+          cd dist
+          file=$(echo *.pkg.tar.zst)
+          [[ $file =~ ^hop-browser-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+-x86_64\.pkg\.tar\.zst$ ]]
+          echo "name=$file" >> "$GITHUB_OUTPUT"
+          echo "checksum=$(sha256sum < "$file" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Install, launch, remove and reinstall on CachyOS
+        run: |
+          mkdir out
+          docker run --rm -v "$PWD:/repo:ro" -v "$PWD/out:/out" cachyos/cachyos:latest bash /repo/src/cachyos/ci-test.sh real
+          cat out/metrics.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: measurements
+          path: out/metrics.txt
+          if-no-files-found: error
+  release:
+    needs: verify
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          FILE: ${{ needs.verify.outputs.name }}
+          SHA: ${{ needs.verify.outputs.sha }}
+          DIGEST: ${{ needs.verify.outputs.checksum }}
+        run: |
+          gh run download "$BUILD_ID" -n hop-linux -D dist
+          gh run download "$GITHUB_RUN_ID" -n measurements -D dist
+          cp src/cachyos/install.fish dist/
+          cd dist
+          printf '%s  %s\n' "$DIGEST" "$FILE" | sha256sum --check
+          sha256sum "$FILE" install.fish > SHA256SUMS
+          version=$(echo "$FILE" | sed -E 's/^hop-browser-//;s/-x86_64.pkg.tar.zst$//')
+          gh release create "linux-v$version" --target "$SHA" --latest=false --title "Hop $version · CachyOS x86_64" --notes-file metrics.txt "$FILE" SHA256SUMS install.fish metrics.txt
