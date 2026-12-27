@@ -7,4 +7,30 @@
         <span><kbd>Ctrl + H</kbd>История</span>
       </section>
     </main>
+    <button id="ask-hop" type="button" aria-label="Открыть чат с Хоппи-чан" aria-controls="hop-chat" aria-expanded="false" title="Спросить Хоппи-чан">
+      <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M2 16Q16-2 30 16Q16 34 2 16Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="16" r="6" fill="currentColor"/><circle cx="18" cy="14" r="1.8" fill="#222326"/></svg>
+    </button>
+    <section hidden id="hop-chat" lang="ru" aria-labelledby="hop-chat-title">
+      <div id="hop-grid">
+        <div id="hop-art" aria-hidden="true">
+          <div id="hop-portrait">
+            <img id="hop-figure" alt="" />
+            <svg id="hop-eyes" viewBox="0 0 1024 1536"></svg>
+          </div>
+        </div>
+        <div id="hop-conversation">
+          <header><div><h2 id="hop-chat-title">Хоппи-чан</h2><small>Офлайн</small></div>
+          <button type="button" id="hop-close" aria-label="Закрыть">×</button></header>
+          <div id="hop-log" role="log" aria-live="polite">
+            <p>Привет! Я Хоппи-чан. Что хочешь узнать?</p>
+          </div>
+          <div id="hop-examples"><button>Вкладки слева</button><button>Как экономить память?</button><button>Сколько времени?</button></div>
+          <form id="hop-question" autocomplete="off">
+            <input id="hop-query" placeholder="Задай вопрос…" maxlength="360" aria-label="Вопрос" required="" spellcheck="false" />
+            <button type="submit" aria-label="Отправить">↑</button>
+          </form>
+        </div>
+      </div>
+    </section>
+    <script src="chrome://branding/content/hop-assistant.js"></script>
   </body>

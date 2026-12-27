@@ -2,7 +2,7 @@ Unicode True
 !include "MUI2.nsh"
 !include "x64.nsh"
 Name "Hop"
-OutFile "..\Hop-Setup-0.8.0-win64.exe"
+OutFile "..\Hop-Setup-0.9.0-win64.exe"
 InstallDir "$LOCALAPPDATA\Programs\Hop"
 RequestExecutionLevel user
 SetCompressor zlib
@@ -34,7 +34,7 @@ Section
  CreateShortcut "$SMPROGRAMS\Hop.lnk" "$INSTDIR\Hop.exe"
  CreateShortcut "$DESKTOP\Hop.lnk" "$INSTDIR\Hop.exe"
  WriteRegStr HKCU "${KEY}" "DisplayName" "Hop Browser"
- WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.8.0"
+ WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.9.0"
  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\Hop.exe"
  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
  done:

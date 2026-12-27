@@ -17,7 +17,7 @@ sums=[(root/"SHA512SUMS").read_text().split()[0]]
 for f in ("Hop.patch","branding.tar.gz","hop","hop.desktop"):
  sums.append(hashlib.sha512((out/f).read_bytes()).hexdigest())
 (out/"PKGBUILD").write_text((src/"PKGBUILD.in").read_text().replace("@HASHES@","\n".join(sums)),newline="\n")
-with tarfile.open(root/"Hop-0.8.0-CachyOS.tar.gz","w:gz") as t:
+with tarfile.open(root/"Hop-0.9.0-CachyOS.tar.gz","w:gz") as t:
  for f in ("PKGBUILD","Hop.patch","branding.tar.gz","hop","hop.desktop","install.sh"):
   i=t.gettarinfo(str(out/f),"hop-cachyos/"+f)
   i.mode=0o755 if f in ("hop","install.sh") else 0o644

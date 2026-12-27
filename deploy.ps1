@@ -11,7 +11,7 @@ if(Test-Path native){
  Move-Item -LiteralPath D:\Hop\native -Destination $backup
 }
 Copy-Item -LiteralPath $source -Destination D:\Hop\native -Recurse
-Set-Content -Path D:\Hop\native\hop.version -Value 'v0.8.0' -Encoding ascii
+Set-Content -Path D:\Hop\native\hop.version -Value 'v0.9.0' -Encoding ascii
 Copy-Item -LiteralPath D:\Hop\work\Hop.exe -Destination D:\Hop\Hop.exe -Force
 
 # Gecko can reuse its script cache across Hop releases built from the same Gecko tree.
