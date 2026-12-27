@@ -1,0 +1,16 @@
+name: CachyOS Fish smoke
+on:
+  workflow_dispatch:
+  push:
+    paths: ['src/cachyos/install.fish','src/cachyos/ci-test.sh','.github/workflows/smoke.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - run: docker run --rm -v "$PWD:/repo:ro" cachyos/cachyos:latest bash /repo/src/cachyos/ci-test.sh fixture
