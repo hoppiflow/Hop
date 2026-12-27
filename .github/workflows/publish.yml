@@ -78,4 +78,13 @@ jobs:
           printf '%s  %s\n' "$DIGEST" "$FILE" | sha256sum --check
           sha256sum "$FILE" install.fish > SHA256SUMS
           version=$(echo "$FILE" | sed -E 's/^hop-browser-//;s/-x86_64.pkg.tar.zst$//')
-          gh release create "linux-v$version" --target "$SHA" --latest=false --title "Hop $version · CachyOS x86_64" --notes-file metrics.txt "$FILE" SHA256SUMS install.fish metrics.txt
+          tag="linux-v$version"
+          # The publication commit includes the installer and may be newer than Gecko.
+          printf '\nBrowser sources: https://github.com/%s/commit/%s\nBuild: https://github.com/%s/actions/runs/%s\n' "$GITHUB_REPOSITORY" "$SHA" "$GITHUB_REPOSITORY" "$BUILD_ID" >> metrics.txt
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --silent 2>/dev/null; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$SHA"
+            target=(--verify-tag)
+          else
+            target=(--target "$GITHUB_SHA")
+          fi
+          gh release create "$tag" "${target[@]}" --latest=false --title "Hop $version · CachyOS x86_64" --notes-file metrics.txt "$FILE" SHA256SUMS install.fish metrics.txt
