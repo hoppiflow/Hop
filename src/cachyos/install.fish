@@ -19,6 +19,13 @@ function hop_install
     for bin in pacman vercmp sha256sum sudo flock
         command -q $bin; or hop_fail "Не найдена команда $bin."
     end
+    set -l mode install
+    set -l expected
+    if test "$argv[1]" = --probe; or test "$argv[1]" = --update
+        set mode $argv[1]
+        set expected $argv[2]
+        set argv
+    end
     set -l local_file
     if test (count $argv) -gt 0
         test (count $argv) -eq 1; and test -f "$argv[1]"; or hop_fail 'Укажи один файл hop-browser-*.pkg.tar.zst.'
@@ -86,8 +93,19 @@ function hop_install
         set -l hop_version $match[2]
         set -l current (pacman -Q "$pkg" 2>/dev/null | string split -f2 ' ')
         if test (count $current) -eq 1; and test (vercmp "$current" "$hop_version") -ge 0
+            if test "$mode" != install
+                echo CURRENT
+                return 0
+            end
             echo "Hop $current уже установлен."
             return 0
+        end
+        if test "$mode" = --probe
+            echo "AVAILABLE $hop_version"
+            return 0
+        end
+        if test "$mode" = --update; and test "$expected" != "$hop_version"
+            hop_fail 'Релиз сменился. Повтори проверку.'
         end
         set -l file "$cache/$name"
         if set -q local_file[1]
@@ -114,6 +132,11 @@ function hop_install
             mv -fT -- "$part" "$file"; or hop_fail 'Ошибка записи кэша.'
         end
         test (pacman -Qp "$file") = "$pkg $hop_version"; or hop_fail 'Имя или версия не совпадает.'
+        if test "$mode" = --update
+            /usr/bin/pkexec /usr/bin/pacman -U --needed --noconfirm "$file"; or hop_fail 'Установка отменена.'
+            echo "STAGED $hop_version"
+            return 0
+        end
         sudo pacman -U --needed "$file"; or hop_fail 'pacman не завершил установку.'
         echo 'Готово. Запусти hop или выбери Hop в меню приложений.'
     end 9>install.lock

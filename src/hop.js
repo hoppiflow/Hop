@@ -27,6 +27,106 @@ delayedStartupPromise.then(() => {
   const placement=new MutationObserver(place);
   placement.observe(gBrowser.tabContainer,{attributes:true,attributeFilter:["orient"]});
   window.addEventListener("unload",()=>placement.disconnect(),{once:true});
+  // Hop rolling releases. Only the installed helper can select a release and install it.
+  function setupHopReleases(){
+    const windows=Services.appinfo.OS==="WINNT";
+    if(!windows && Services.appinfo.OS!=="Linux")return;
+    if(PrivateBrowsingUtils.isWindowPrivate(window))return;
+    const topic="hop-release-state-v1";
+    const versionPattern=/^v?\d+\.\d+\.\d+(?:-\d+)?$/;
+    let state="idle", version="", control, caption, security, warning="";
+    const badge=x("toolbarbutton",null,"Доступно новое обновление");
+    badge.id="hop-update-badge";
+    badge.hidden=true;
+    const paint=()=>{
+      badge.hidden=!["available","loading","ready"].includes(state);
+      const texts={
+        idle:"Обновления Hop",checking:"Проверяем GitHub…",current:"Установлена актуальная версия",
+        available:"Доступно новое обновление",loading:"Загрузка и проверка…",
+        ready:windows?"Установка после выхода из Hop":"Обновлено · перезапусти Hop",
+        error:"Не удалось проверить GitHub",failed:"Обновление не установлено"
+      };
+      badge.setAttribute("label",texts[state]);
+      if(!control)return;
+      caption.value=texts[state];
+      security.hidden=!warning;
+      security.value=warning;
+      control.disabled=["checking","loading","ready"].includes(state);
+      control.setAttribute("label",state==="available"?"Скачать и установить "+version:
+        state==="ready"?"Закрой все окна Hop":state==="loading"?"Дождись завершения":
+        state==="checking"?"Проверка…":"Проверить обновления");
+    };
+    const observer={observe(subject,name,data){
+      [state,version=""]=data.split(" ");
+      paint();
+    }};
+    Services.obs.addObserver(observer,topic);
+    const send=(mode,v="")=>Services.obs.notifyObservers(null,topic,mode+" "+v);
+    async function run(automatic=false){
+      if(["checking","loading","ready"].includes(state))return;
+      const install=!automatic&&state==="available";
+      const target=version;
+      if(install&&!Services.prompt.confirm(window,"Обновление Hop",
+        "Скачать и установить Hop "+target+" из GitHub Releases?\n\n"+
+        (windows?"Установка начнётся после выхода из Hop.":"Для установки через pacman потребуется подтверждение системы. После обновления перезапусти Hop.")))return;
+      send(install?"loading":"checking");
+      try{
+        const {Subprocess}=ChromeUtils.importESModule("resource://gre/modules/Subprocess.sys.mjs");
+        const helper=PathUtils.join(Services.dirsvc.get("GreD",Ci.nsIFile).path,windows?"HopUpdate.exe":"hop-update.fish");
+        const args=install?["--update",target,String(Services.appinfo.processID)]:["--probe"];
+        const proc=await Subprocess.call({
+          command:windows?helper:"/usr/bin/fish",
+          arguments:windows?args:["-N",helper,...args],
+          stderr:"stdout"
+        });
+        let output="",chunk;
+        while((chunk=await proc.stdout.readString()))output=(output+chunk).slice(-4096);
+        const {exitCode}=await proc.wait();
+        if(windows&&!install){
+          warning=output.includes("GECKO_OLD")?"Есть новая версия Gecko · обнови Hop":
+            output.includes("GECKO_UNKNOWN")?"Не удалось сверить версию Gecko":"";
+        }
+        if(exitCode!==0)throw new Error();
+        const [result,v]=output.trim().split(/\r?\n/).pop().split(" ");
+        if(result==="CURRENT")send("current");
+        else if(!install&&result==="AVAILABLE"&&versionPattern.test(v))send("available",v);
+        else if(install&&result==="STAGED"&&v===target)send("ready",v);
+        else throw new Error();
+      }catch{
+        send(install?"failed":"error");
+        if(!automatic)Services.prompt.alert(window,"Hop","Проверь сеть и доступ к hoppiflow/Hop через "+
+          (windows?"GitHub CLI или Git Credential Manager.":"gh auth login. Для установки нужен агент Polkit."));
+      }
+    }
+    const show=()=>button.doCommand();
+    badge.addEventListener("command",show);
+    const follow=()=>{if(button.parentNode&&badge.nextSibling!==button)button.before(badge);};
+    follow();
+    const watcher=new MutationObserver(follow);
+    watcher.observe(gBrowser.tabContainer,{attributes:true,attributeFilter:["orient"]});
+    const addControls=box=>{
+      caption=x("label",box,"Обновления Hop");
+      caption.id="hop-update-label";
+      security=x("label",box);
+      security.id="hop-gecko-status";
+      control=x("button",box,"Проверить обновления");
+      control.id="hop-update";
+      control.addEventListener("command",()=>run());
+      paint();
+    };
+    const auto=()=>{
+      if(Services.wm.getMostRecentWindow("navigator:browser")===window)run(true);
+    };
+    const first=window.setTimeout(auto,15000);
+    const timer=window.setInterval(auto,6*60*60*1000);
+    window.addEventListener("unload",()=>{
+      window.clearTimeout(first);window.clearInterval(timer);
+      watcher.disconnect();Services.obs.removeObserver(observer,topic);
+    },{once:true});
+    return addControls;
+  }
+  const addHopReleases=setupHopReleases();
+
   let panel, status, detail, meter, interval, policy, busy=false;
   const keep=()=>prefs.getBoolPref("hop.keepLoaded",false);
   const minutes=()=>keep()?0:prefs.getIntPref("hop.minutes",20);
@@ -257,6 +357,7 @@ return retasmFunc;})();
     panel.id="hop-panel";
     const box=x("vbox",panel);
     box.id="hop-body";
+    addHopReleases?.(box);
     const head=x("hbox",box);
     head.id="hop-summary";
     const summary=x("vbox",head);

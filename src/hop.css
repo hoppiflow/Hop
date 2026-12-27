@@ -189,3 +189,10 @@
  :root[hop-theme] #identity-box.chromeUI #identity-icon-box {background-color:var(--hop-soft)!important}
  :root[hop-theme] :is(#unified-extensions-button,#fxa-toolbar-menu-button,#alltabs-button):not([attention]) .toolbarbutton-icon {filter:grayscale(1)}
 }
+
+#hop-update-badge:not([hidden]) {display:flex;appearance:none;-moz-window-dragging:no-drag;align-items:center;margin:4px;padding:0 12px;border-radius:14px;background:var(--hop-ink);color:var(--hop-base);font-weight:600}
+#hop-update-badge[hidden] {display:none!important}
+#hop-update-badge .toolbarbutton-text {display:flex!important;font-size:12px}
+#hop-update-badge .toolbarbutton-icon {display:none!important}
+#hop-update-label {font-size:13px;font-weight:600;margin:9px 3px 4px}
+#hop-body #hop-update {flex:none;background:var(--hop-base);padding:8px;margin-bottom:6px}
