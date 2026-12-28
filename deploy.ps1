@@ -11,7 +11,7 @@ if(Test-Path native){
  Move-Item -LiteralPath D:\Hop\native -Destination $backup
 }
 Copy-Item -LiteralPath $source -Destination D:\Hop\native -Recurse
-Set-Content -Path D:\Hop\native\hop.version -Value 'v0.9.6' -Encoding ascii
+Set-Content -Path D:\Hop\native\hop.version -Value 'v0.9.7' -Encoding ascii
 Copy-Item -LiteralPath D:\Hop\work\Hop.exe -Destination D:\Hop\Hop.exe -Force
 
 # Invalidate the next startup even for a shortcut that uses another profile.

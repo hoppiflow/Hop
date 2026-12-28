@@ -199,3 +199,16 @@
 
 #hop-body :is(#hop-key,#hop-key-delete) {flex:none;margin-top:6px;padding:8px;background:var(--hop-base)}
 #hop-key-delete[hidden]{display:none!important}
+
+#hop-ai-dialog {color:var(--hop-ink);background:var(--hop-card);border:1px solid var(--hop-line);border-radius:20px;box-shadow:0 12px 64px #0005;padding:22px;width:min(470px,85vw);max-height:85vh;overflow:auto;font:14px/1.35 system-ui}
+#hop-ai-dialog::backdrop {background:#15161a77}
+#hop-ai-dialog h2 {margin:0 0 15px;font-size:19px}
+#hop-ai-dialog label {display:block;font-weight:600;margin:9px 0}
+#hop-ai-dialog label[hidden] {display:none!important}
+#hop-ai-dialog :is(input,textarea,select,button) {color:inherit;background:var(--hop-base);font:14px system-ui;border:1px solid var(--hop-line);border-radius:10px;padding:8px 11px;margin:4px 0;box-sizing:border-box;width:100%}
+#hop-ai-dialog :is(input,textarea,select):focus {outline:2px solid currentColor}
+#hop-ai-dialog p {font-size:13px;margin:12px 0}
+#hop-ai-dialog [role=alert] {font-weight:700}
+#hop-ai-dialog div {display:flex;gap:12px}
+#hop-ai-dialog button {cursor:pointer;font-weight:600}
+#hop-ai-dialog #hop-ai-save {background:var(--hop-ink);color:var(--hop-base)}

@@ -9,6 +9,15 @@ class LocalServer(http.server.ThreadingHTTPServer):
   socketserver.TCPServer.server_bind(self)
   self.server_name,self.server_port=self.server_address
 class Page(http.server.BaseHTTPRequestHandler):
+ def do_POST(self):
+  if self.path!="/api/chat" or "--ai-test" not in sys.argv:
+   self.send_error(404);return
+  data=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+  assert not self.headers.get("Authorization") and not self.headers.get("Cookie")
+  assert data["model"]=="local-test" and data["stream"] is False
+  assert data["messages"][-1]=={"role":"user","content":"ping"}
+  self.send_response(200);self.send_header("Content-Type","application/json");self.end_headers()
+  self.wfile.write(b'{"message":{"content":"pong"}}')
  def do_GET(self):
   if self.path.startswith("/batch"):requests.append(self.path)
   self.send_response(200);self.send_header('Content-Type','text/html');self.end_headers()
@@ -145,6 +154,38 @@ def run():
    time.sleep(1)
    print(js("""const p=document.getElementById('hop-panel');let buttons=p.querySelectorAll('button');p.querySelector('[data-pref="theme"][data-value="dark"]').doCommand();
    return [p.state,p.getBoundingClientRect().height,document.documentElement.getAttribute('hop-theme'),Array.from(buttons,b=>[b.label,b.clientWidth,b.scrollWidth])]"""))
+   if "--ai-test" in sys.argv:
+    js("document.getElementById('hop-key').doCommand()")
+    time.sleep(1)
+    options=js("""const el=id=>document.getElementById("hop-ai-"+id);
+     const list=el("provider");
+     if(!list)return "dialog missing";
+     list.value="6";list.dispatchEvent(new window.Event("change"));
+     el("url").value="ENDPOINT";
+     el("model").value="local-test";
+     const info=[list.options.length,el("style").value,el("auth").value,el("dialog").open];
+     el("save").click();
+     return info""".replace("ENDPOINT",url+"api/chat"))
+    print("AI settings",options)
+    assert options==[9,"ollama","none",True]
+    time.sleep(1)
+    assert js("return Services.prefs.getStringPref('hop.ai.encryptedConnection','').length>0")
+    js("window.BrowserCommands.openTab()")
+    time.sleep(3)
+    call("Marionette:SetContext",value="content")
+    call("WebDriver:SwitchToWindow",handle=call("WebDriver:GetWindowHandles")[-1])
+    def chat(code):
+     return call("WebDriver:ExecuteScript",script="const id=x=>document.getElementById(x);"+code,args=[],newSandbox=True)["value"]
+    chat("id('ask-hop').click()")
+    time.sleep(1)
+    print("status",chat("return id('hop-log').textContent"))
+    chat("id('hop-query').value='ping';id('hop-question').requestSubmit()")
+    time.sleep(2)
+    result=chat("return id('hop-log').textContent")
+    print("local AI result",result)
+    assert result=="pong"
+    return
+
    if "--roll-test" in sys.argv:
     state=js("""const badge=document.getElementById("hop-update-badge");
      const item=document.getElementById("hop-update");
@@ -291,7 +332,7 @@ def run():
     if '--groq-test' in sys.argv:
      info=runchat("return [id('hop-groq-key').textContent,id('hop-log').textContent,document.querySelector('#hop-chat small').textContent]")
      print("groq status",info)
-     assert "подключи свой ключ" in info[1]
+     assert "подключи свой ИИ" in info[1]
     print("image",runchat("return [id('hop-figure').naturalWidth,id('hop-figure').naturalHeight]"))
     P('work/hop-chat.png').write_bytes(base64.b64decode(call("WebDriver:TakeScreenshot",full=False)["value"]))
     for q,part in [('Как тебя зовут?', 'Хоппи-чан'),('Сколько будет 7 * 8?', '56'),('Вкладки слева','Вкладки слева'),('1/0','ноль')]:

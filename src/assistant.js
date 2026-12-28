@@ -131,11 +131,11 @@
   key.type="button";key.id="hop-groq-key";
   label.after(key);
   input.maxLength=2000;
-  function showMode(state){
+  function showMode(state,provider){
     mode=state;
     key.hidden=state==="private"||state==="blocked";
-    key.textContent=state==="online"?"Сменить ключ":"Ввести ключ Groq";
-    label.textContent=({private:"Приватно · офлайн",online:"Groq · GPT-OSS 120B",limit:"Лимит Groq",denied:"Нет доступа"})[state]||"Офлайн";
+    key.textContent="Настройки ИИ";
+    label.textContent=({private:"Приватно · офлайн",online:provider||"ИИ подключён",limit:"Лимит API",denied:"Нет доступа"})[state]||"Офлайн";
   }
   showMode("offline");
   function send(name,q){
@@ -148,27 +148,27 @@
     log.scrollTop=0;
   }
   const notices={
-    limit:"У меня закончился доступный лимит Groq. Подожди немного или введи свой ключ через кнопку рядом с моим именем. Пока отвечаю офлайн.",
-    denied:"Groq отклонил запрос. Проверь доступ или замени API-ключ в настройках Hop.",
+    limit:"У меня закончился доступный лимит провайдера. Подожди немного или введи свой ключ через кнопку рядом с моим именем. Пока отвечаю офлайн.",
+    denied:"Провайдер отклонил запрос. Проверь доступ или замени API-ключ в настройках Hop.",
     locked:"Не удалось открыть хранилище ключей. Пока отвечаю офлайн.",
-    error:"Groq сейчас недоступен. Попробуй позже.",
+    error:"Не получилось связаться с ИИ. Проверь адрес, модель и формат API.",
     busy:"Я ещё отвечаю на другой вопрос. Попробуй через минуту.",
-    secret:"Не отправляй ключ в чат. Используй кнопку «Ввести ключ Groq»."
+    secret:"Не отправляй ключ в чат. Используй кнопку «Настройки ИИ»."
   };
   document.addEventListener("HopAnswer",event=>{
     let result;
     try{result=JSON.parse(event.detail)}catch{return}
     if(chat.hidden||!result||result.state==="reset"||(result.id!==seq&&result.id!==0))return;
-    if(result.id===0&&pending)return;
+    if(result.id===0&&pending){seq++;pending=false;last="";}
     const asked=pending;
     pending=false;
     input.disabled=false;
-    showMode(result.state);
+    showMode(result.state,result.provider);
     if(result.answer)display(result.answer);
     else if(notices[result.state])display(notices[result.state]+(asked&&result.state!=="secret"?"\n\n"+reply(last):""));
     else if(asked)display(reply(last));
-    else if(result.state==="offline")display("Я отвечаю офлайн. Для свободного диалога подключи свой ключ Groq через кнопку рядом с моим именем.");
-    else if(result.state==="online")display("Я на связи! Вопросы и недавние реплики этого чата отправляются в Groq.");
+    else if(result.state==="offline")display("Я отвечаю офлайн. Для свободного диалога подключи свой ИИ через кнопку «Настройки ИИ».");
+    else if(result.state==="online")display("Я на связи! Вопросы и недавние реплики этого чата отправляются выбранному провайдеру.");
     if(asked||result.id===0)input.focus();
   });
   function ask(value){
@@ -180,7 +180,7 @@
     if(/gsk_[\w-]{20,}/.test(q)){last="";display(notices.secret);return}
     if(mode==="private"||mode==="blocked"||mode==="offline"){
       const local=reply(q);
-      display(local+(mode==="offline"&&local.startsWith("Пока")?"\nДля других вопросов подключи свой ключ Groq.":""));
+      display(local+(mode==="offline"&&local.startsWith("Пока")?"\nДля других вопросов подключи свой ИИ.":""));
       input.focus();
       return;
     }

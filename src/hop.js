@@ -361,13 +361,13 @@ return retasmFunc;})();
     box.id="hop-body";
     addHopReleases?.(box);
     if(!PrivateBrowsingUtils.isWindowPrivate(window)){
-      const change=x("button",box,"Хоппи-чан · Ключ Groq");
+      const change=x("button",box,"Хоппи-чан · Настройки ИИ");
       change.id="hop-key";
-      const remove=x("button",box,"Удалить ключ Groq");
+      const remove=x("button",box,"Отключить ИИ и удалить ключ");
       remove.id="hop-key-delete";
       panel.addEventListener("popupshown",()=>{
         remove.hidden=!groq.configured();
-        change.label=remove.hidden?"Хоппи-чан · Добавить ключ Groq":"Хоппи-чан · Изменить ключ Groq";
+        change.label="Хоппи-чан · Настройки ИИ";
       });
       change.addEventListener("command",()=>{panel.hidePopup();groq.settings(window)});
       remove.addEventListener("command",()=>{panel.hidePopup();groq.settings(window,true)});

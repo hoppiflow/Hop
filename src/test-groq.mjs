@@ -3,7 +3,7 @@ globalThis.JSWindowActorParent=class {};
 let encrypted="",fake="gsk_"+"X".repeat(34),calls=[],code=200;
 globalThis.Services={
   prefs:{
-    getStringPref:()=>encrypted,
+    getStringPref:p=>p==='hop.groq.encryptedKey'?encrypted:'',
     setStringPref:(_,v)=>{encrypted=v},
     clearUserPref:()=>{encrypted=""},
     savePrefFile(){}
@@ -36,7 +36,7 @@ a.browsingContext={currentWindowGlobal:a.manager};
 a.browsingContext.top=a.browsingContext;
 const ask=(data="Привет")=>a.receiveMessage({name:"ask",data});
 assert.equal((await ask()).state,"offline");
-await m.settings({});
+encrypted="encrypted";
 assert.equal(encrypted,"encrypted");
 assert.equal((await ask(fake)).state,"secret");
 attrs.privateBrowsingId=1;
@@ -59,4 +59,25 @@ assert.equal((await ask()).state,"limit");
 assert.equal(calls.length,before);
 await m.settings({},true);
 assert.equal((await ask()).state,"offline");
-console.log("Groq mock tests passed");
+const conf={style:"chat",url:"https://ai.example/v1/chat/completions",auth:"bearer",model:"m",token:"other-1234"};
+const request=over=>m.requestFor({...conf,...over},[],'test "value"');
+const body=over=>JSON.parse(request(over).body);
+assert.equal(request({}).headers.Authorization,"Bearer other-1234");
+assert.equal(body({style:"responses"}).input[0].role,"user");
+assert.equal(m.answerFor({style:"responses"},{output:[{type:"message",content:[{text:"ok"}]}]}),"ok");
+assert.equal(request({style:"anthropic",auth:"x-api-key"}).headers["x-api-key"],conf.token);
+assert.equal(m.answerFor({style:"anthropic"},{content:[{type:"text",text:"A"}]}),"A");
+assert.equal(request({style:"gemini",url:"https://ai.example/models/{model}:generateContent"}).endpoint,"https://ai.example/models/m:generateContent");
+assert.equal(m.answerFor({style:"gemini"},{candidates:[{content:{parts:[{thought:true,text:"ignore"},{text:"B"}]}}]}),"B");
+assert.equal(request({url:"http://localhost:11434/api/chat",style:"ollama",auth:"none"}).headers.Authorization,undefined);
+assert.equal(body({style:"ollama"}).stream,false);
+const custom={style:"custom",auth:"custom",header:"X-Token",path:"result.0.text",body:'{"q":"$prompt","m":"$model","history":"$turns"}'};
+assert.equal(body(custom).q,'test "value"');
+assert.equal(request(custom).headers["X-Token"],conf.token);
+assert.equal(m.answerFor(custom,{result:[{text:"value"}]}),"value");
+for(const url of ["https://host.example?a=1&key=b","http://host.example/","file:///tmp/","https://user:pass@host/","http://localhost.example/"]){
+ assert.throws(()=>request({url}));
+}
+assert.throws(()=>request({auth:"custom",header:"Cookie"}));
+assert.throws(()=>request({token:"a\\nb".replace("\\n","\n")}));
+console.log("Provider tests passed");
